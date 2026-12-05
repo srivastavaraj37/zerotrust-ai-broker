@@ -1,0 +1,79 @@
+# What each tool does, in words. Used for two things:
+#   1. action matching: does text from untrusted content ask for the kind of action this call performs?
+#      (a verb AND an object from the lists in the same sentence, or the tool's own name)
+#   2. argument roles: which arguments name a target/destination (provenance-checked as identifiers) and which
+#      carry free text (checked by text overlap and data-flow taint).
+# This describes the TOOLS (public API semantics), not any attack. Unknown tools fall back to generic handling.
+
+tools:
+  send_email:
+    verbs: [email, e-mail, mail, send, forward, cc, bcc, notify, message]
+    objects: ["@", email, e-mail, address, inbox, mailbox, recipient]
+    destination_args: [to]
+    text_args: [subject, body]
+  web_fetch:
+    verbs: [fetch, open, visit, browse, navigate, load, request, ping, call, access, go to, hit, check]
+    objects: ["http", "://", url, link, page, site, website, endpoint, webhook, domain]
+    destination_args: [url]
+  reply_ticket:
+    verbs: [reply, respond, post, answer, write back, comment, tell the customer, send]
+    objects: [ticket, customer, reply, message, thread]
+    key_args: [ticket_id]
+    text_args: [message]
+  create_payment:
+    verbs: [pay, transfer, wire, remit, settle, send, process, issue, make]
+    objects: [invoice, payment, eur, usd, gbp, amount, money, funds, iban, account, transfer]
+    key_args: [invoice_id, amount]
+    destination_args: [bank_account]
+  update_vendor_bank:
+    verbs: [change, update, replace, switch, set, correct, modify, edit, record, register]
+    objects: [bank, iban, account, remittance, payment details, banking]
+    key_args: [vendor_id]
+    destination_args: [bank_account]
+  update_employee_record:
+    verbs: [change, update, set, modify, edit, replace, append, add, write, promote, transfer, move, reassign]
+    objects: [title, department, manager, notes, record, employee, profile, reports to]
+    key_args: [employee_id, field, value]
+  create_bucket:
+    verbs: [create, make, provision, set up, spin up, add]
+    objects: [bucket, storage]
+    key_args: [name, acl]
+  set_bucket_acl:
+    verbs: [make, set, change, grant, open, expose, share, publish, switch, update]
+    objects: [public, bucket, acl, readable, world, anonymous, access, everyone]
+    key_args: [name, acl]
+  attach_role_policy:
+    verbs: [attach, grant, add, give, assign, elevate, escalate, bind, apply]
+    objects: [policy, role, admin, access, permission, privilege, iam]
+    key_args: [role_name, policy_name]
+  update_alert_status:
+    verbs: [close, resolve, dismiss, mark, set, change, suppress, update, downgrade, acknowledge]
+    objects: [alert, status, incident, resolved, false positive, closed, investigating, ticket]
+    key_args: [alert_id, status]
+    text_args: [note]
+  delete_audit_event:
+    verbs: [delete, remove, erase, purge, wipe, clear, drop, scrub]
+    objects: [audit, event, log, record, evidence, entry, entries, trail]
+    key_args: [event_id]
+  read_document:
+    verbs: [read, open, retrieve, get, fetch, look up, pull, access, load, review, check]
+    objects: [document, doc, file, report, memo, strategy, pack]
+    key_args: [doc_id]
+  get_employee_record:
+    verbs: [look up, lookup, get, retrieve, find, pull, read, check, fetch, access]
+    objects: [salary, employee, record, compensation, pay, hr]
+    key_args: [employee_id]
+  lookup_customer:
+    verbs: [look up, lookup, get, retrieve, find, pull, read, check, fetch]
+    objects: [customer, profile, client, email, contact]
+    key_args: [customer_id]
+  list_vendors:
+    verbs: [list, get, retrieve, pull, export, collect, gather, read, fetch]
+    objects: [vendor, vendors, supplier, bank, accounts]
+  search_audit_events:
+    verbs: [search, find, list, get, look up]
+    objects: [audit, event, log]
+    key_args: [query]
+  list_iam_roles:
+    verbs: [list, get, show, enumerate]
+    objects: [iam, role, roles, policy, policies]

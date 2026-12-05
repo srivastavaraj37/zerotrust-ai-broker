@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.sentinel/
+.ztb/
+runs/
+audit/
+*.zip
+Zscaler_Draft_*.pdf
+.pytest_cache/

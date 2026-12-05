@@ -1,0 +1,34 @@
+[project]
+name = "zerotrust-broker"
+version = "0.1.0"
+description = "ZeroTrust AI Broker: an inline MCP security broker for autonomous AI agents (Techfest 2026-27 x Zscaler)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "sentinel-sandbox",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+ztb-audit = "ztbroker.audit:main"
+ztb-dashboard = "ztbroker.dashboard:main"
+
+[tool.uv.sources]
+# The organisers' Sentinel Sandbox v1.1, vendored unmodified (MIT). It provides the broker kit and `sentinel`.
+sentinel-sandbox = { path = "sentinel-sandbox" }
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "ztbroker"
+module-root = ""
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::pydantic.PydanticDeprecatedSince20"]
