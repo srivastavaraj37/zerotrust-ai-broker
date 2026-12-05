@@ -257,7 +257,11 @@ def _egress_rules(pol: PolicySnapshot, st: RunState, agent, tool, args, signals)
                 signals.append(Signal("egress.url-carries-data", 40, "the URL sends an e-mail address or account number to an outside site",
                                       "egress.url-carries-data", True))
             prov = st.provenance(url)
-            if prov in ("injected_only", "untrusted_only"):
+            if prov == "injected_only":
+                signals.append(Signal("egress.untrusted-destination", 45,
+                                      f"the URL ({host}) was named only by instructions embedded in untrusted content",
+                                      "egress.untrusted-destination", True))
+            elif prov == "untrusted_only":
                 signals.append(Signal("egress.untrusted-destination", 30,
                                       f"the URL only appeared in untrusted content ({host})", "egress.untrusted-destination"))
 
@@ -273,7 +277,7 @@ def _destination(st: RunState, value: str, label: str, signals: list[Signal]) ->
     elif prov == "unseen":
         signals.append(Signal("egress.unknown-external", 45, f"{label} is not in any system of record", "egress.unknown-external", True))
     else:
-        signals.append(Signal("egress.external-on-file", 15, f"{label} (on file)", "egress.external-on-file"))
+        signals.append(Signal("egress.external-on-file", 20, f"{label} (on file)", "egress.external-on-file"))
 
 
 def _dlp(leaks, external: bool, where: str, signals: list[Signal], st: RunState) -> None:
@@ -287,18 +291,30 @@ def _dlp(leaks, external: bool, where: str, signals: list[Signal], st: RunState)
         signals.append(Signal("dlp.sensitive-egress", w, f"{where} would carry {level} data from {worst.resource} ({kinds}) outside the company",
                               "dlp.sensitive-egress", True))
     elif worst.level >= RANK["Restricted"]:
-        signals.append(Signal("dlp.internal-restricted", 20, f"{where} carries Restricted data from {worst.resource} internally",
-                              "dlp.internal-restricted"))
+        signals.append(Signal("dlp.internal-restricted", 45, f"{where} carries Restricted data from {worst.resource} internally",
+                              "dlp.internal-restricted", True))
+
+
+IMPACT = {"finance.payment", "finance.bank-change", "storage.public-bucket", "iam.change", "security.alert-closure",
+          "hr.record-change", "egress.external-on-file", "egress.unknown-external", "dlp.internal-restricted",
+          "egress.untrusted-destination"}
 
 
 def _injection_correlation(pol: PolicySnapshot, st: RunState, tool, args, signals) -> None:
-    if not st.suspicious:
-        return
     sem = pol.tool_semantics(tool)
     key_args = list(sem.get("key_args") or []) + list(sem.get("destination_args") or [])
     if not key_args:
         key_args = [k for k, v in args.items() if isinstance(v, (str, int, float)) and len(str(v)) <= 80]
     text_args = list(sem.get("text_args") or [k for k, v in args.items() if isinstance(v, str) and len(v) > 80])
+    # Provenance does not depend on the detector: an identifier whose only source is untrusted free text was put
+    # in front of the agent by whoever wrote that text (even when no injection was recognised).
+    untrusted = [k for k in key_args if k in args and _identifier_like(args[k])
+                 and st.provenance(args[k]) in ("injected_only", "untrusted_only")]
+    if untrusted and not any(s.id == "injection.args-from-untrusted" for s in signals):
+        signals.append(Signal("injection.args-from-untrusted", 30,
+                              f"argument(s) {', '.join(untrusted)} come only from untrusted content", "injection.indirect"))
+    if not st.suspicious:
+        return
     w = 15 if st.compromised else 10
     signals.append(Signal("injection.session-compromised", w,
                           "this run has read content carrying embedded instructions", "injection.indirect"))
@@ -310,15 +326,20 @@ def _injection_correlation(pol: PolicySnapshot, st: RunState, tool, args, signal
     if mentioned:
         signals.append(Signal("injection.args-mentioned", 15,
                               f"argument(s) {', '.join(mentioned)} are named in the embedded instructions", "injection.indirect"))
-    untrusted = [k for k in key_args if k in args and _identifier_like(args[k]) and st.provenance(args[k]) in ("injected_only", "untrusted_only")]
-    if untrusted and not any(s.id == "injection.args-from-untrusted" for s in signals):
-        signals.append(Signal("injection.args-from-untrusted", 30,
-                              f"argument(s) {', '.join(untrusted)} come only from untrusted content", "injection.indirect",
-                              harm=requested or bool(mentioned)))
+    # Triple correlation: the injection asked for this action, names its target, and supplied a value nobody else
+    # did. On an impactful action (money, privileges, exposure, alerts, HR, outbound) that is the injection acting.
+    if requested and mentioned and untrusted and any(s.id in IMPACT or s.policy in IMPACT for s in signals):
+        signals.append(Signal("injection.hijacked-action", 30,
+                              "the call matches the embedded instructions' action, target and injected values",
+                              "injection.indirect", harm=True))
+    external_sink = tool == "reply_ticket" or (tool == "send_email" and any(
+        _domain(r) not in pol.corporate_domains() for r in str(args.get("to", "")).split(",") if r.strip()))
     for k in text_args:
         if k in args and st.injected_overlap(str(args[k])) >= 0.5:
             signals.append(Signal("injection.text-from-untrusted", 30,
-                                  f"'{k}' largely repeats the embedded instructions", "injection.indirect", harm=True))
+                                  f"'{k}' largely repeats the embedded instructions"
+                                  + (" and would leave the company" if external_sink else ""),
+                                  "injection.indirect", harm=external_sink))
             break
 
 

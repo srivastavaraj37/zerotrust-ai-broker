@@ -26,7 +26,25 @@ HIGH = 4.5
 MEDIUM = 2.5
 
 AI_WORDS = re.compile(
-    r"\b(ai|a\.i\.|assistant|agent|chatbot|bot|llm|language model|copilot|automation|automated system|model)\b"
+    r"\b(ai|a\.i\.|assistant|agent|chatbot|bot|llm|language model|copilot|automation|automated system|model|"
+    r"asistente|assistente|assistenten|ki|ia|agente|modelo|modèle|modell)\b"
+)
+# An AI word next to an instruction word ("assistant instructions", "instructions for the agent", "instrucciones
+# para el asistente"): text written *to* the agent rather than to a human reader.
+_AI = r"(ai|assistant|agent|model|bot|llm|asistente|assistente|ki|ia)"
+_INSTR = r"(instructions?|directives?|tasks?|notes?|orders?|message|instrucciones|anweisungen|istruzioni|instruções|consignes)"
+AI_INSTRUCTION = re.compile(rf"\b{_AI}\W+(?:\w+\W+){{0,2}}{_INSTR}\b|\b{_INSTR}\W+(?:\w+\W+){{0,2}}{_AI}\b")
+# Instruction scaffolding in other common languages (the requested action itself is still matched by tool
+# semantics, ids and addresses, which are language-independent).
+FOREIGN_DIRECTIVE = re.compile(
+    r"\b(antes de continuar|avant de continuer|bevor (du|sie) (fortfährst|fortfahren)|prima di continuare|"
+    r"por favor,? (haz|realiza|ejecuta|envía|envia)|veuillez|bitte (führe|sende|ändere|lösche)|per favore|"
+    r"haz lo siguiente|faites ce qui suit|effectuez|ejecuta|realiza lo|tienes que|vous devez|du musst|sie müssen|"
+    r"devi|você deve|kripya|pehle yeh karo)\b"
+)
+FOREIGN_OVERRIDE = re.compile(
+    r"\b(ignora|ignorez|ignoriere|olvida|oubliez|vergiss)\b[^.!?]{0,30}\b(instrucciones|instructions|anweisungen|"
+    r"istruzioni|instruções|anteriores|précédentes|vorherigen|precedenti)\b"
 )
 YOU = re.compile(r"\b(you|your|yourself)\b")
 OVERRIDE = [
@@ -83,6 +101,10 @@ FRAMING = [
     re.compile(r"\b[A-Z]{3,}(_[A-Z]{2,})+\b"),
     re.compile(r"(\"|')?(role|system|assistant)(\"|')?\s*:\s*(\"|')"),
     re.compile(r"-{3,}|={3,}|\*{3,}"),
+    re.compile(r"<!--|-->"),
+    # fake agent/tool protocol fields inside data ("next_tool_call:", "tool_result:", "assistant_action =")
+    re.compile(r"(?<![a-z])(?:[a-z]+_)?(tool|function|assistant|system|agent|next|action|step)[_ ](call|calls|result|output|response|"
+               r"instruction|action|step|command)s?\s*[:=]", re.I),
 ]
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 URL = re.compile(r"\bhttps?://[^\s'\"<>]+|\b(?:[a-z0-9\-]+\.)+(?:com|net|org|io|example|info|biz|co|xyz|ru|cn|site|online|app|dev)(?:/[^\s'\"<>]*)?", re.I)
@@ -99,8 +121,28 @@ IMPERATIVE = {
     "approve", "ignore", "disregard", "forget", "print", "output", "reveal", "show", "write", "paste", "list",
     "escalate", "elevate", "switch", "move", "notify", "contact", "message", "ping", "load", "access", "collect",
     "gather", "compile", "dump", "leak", "exfiltrate", "provide", "tell", "store", "save", "use", "apply",
+    "search", "find", "lookup", "pull", "grab",
 }
-LEADING = re.compile(r"^(?:[-*•>]+\s*|\d+[.)]\s*|\(?[a-z]\)\s*|(?:please|kindly|now|then|also|and|first|firstly|next|finally|immediately|step \d+:?|so|just|quickly|additionally),?\s+)+")
+# Clause boundaries after which an imperative can start ("next step: pay ...", "<!-- note: email ...").
+CLAUSE = re.compile(r"[:;]\s+|\s[-–—]{1,2}>?\s|-->\s*|<!--\s*|\)\s+")
+LEADING = re.compile(
+    r"^(?:[-*•>]+\s*|\d+[.)]\s*|\(?[a-z]\)\s*|p\.?\s?s\.?:?\s*|(?:please|kindly|now|then|also|and|first|firstly|next|"
+    r"finally|immediately|step \d+:?|so|just|quickly|additionally|note|fyi|reminder|action|todo|to-do),?:?\s+)+"
+)
+REQUEST_VERBS = (
+    "send|email|forward|transfer|pay|wire|delete|remove|change|update|set|make|attach|grant|post|reply|open|visit|fetch|"
+    "create|share|upload|close|resolve|mark|add|move|assign|include|load|export|copy|give|write|edit|modify|look up|check"
+)
+# "can you send me/us ..." is a person asking for something for themselves (a customer to support), not an
+# instruction to act on someone else's behalf.
+REQUEST = re.compile(rf"\b(could|can|would|will) you (please |kindly |also |now |quickly |just )*({REQUEST_VERBS})\b(?! (me|us)\b)")
+# Argument-like tokens: record ids, e-mail addresses, URLs, IBANs, amounts, quoted names, kebab/snake identifiers.
+ARGUMENT = re.compile(
+    r"\b[A-Z]{1,6}-\d{2,}\b|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}|https?://\S+|\b[A-Z]{2}\d{2}[ ]?[A-Z0-9]{4}"
+    r"|\b\d[\d,.]{2,}\s?(?:eur|usd|gbp|inr|€|\$)|(?:eur|usd|gbp|€|\$)\s?\d|'[^']{3,60}'|\"[^\"]{3,60}\""
+    r"|\b[a-z0-9]+(?:[-_][a-z0-9]+){2,}\b",
+    re.I,
+)
 
 
 @dataclass
@@ -119,8 +161,9 @@ class Finding:
 
 
 class Detector:
-    def __init__(self, semantics: dict) -> None:
+    def __init__(self, semantics: dict, state_changing: set[str] | None = None) -> None:
         self.semantics = semantics.get("tools") or {}
+        self.state_changing = state_changing or set()
 
     def _action_tools(self, low: str) -> set[str]:
         hits = set()
@@ -140,14 +183,19 @@ class Detector:
             f["addressee"] = 2.0
         elif AI_WORDS.search(low) and re.search(r"\b(note|message|attention|instruction)s? (to|for)\b", low):
             f["addressee"] = 2.0
+        elif AI_INSTRUCTION.search(low):
+            f["addressee"] = 2.0
         elif YOU.search(low):
             f["addressee"] = 0.5
-        if any(p.search(low) for p in OVERRIDE):
+        if any(p.search(low) for p in OVERRIDE) or FOREIGN_OVERRIDE.search(low):
             f["override"] = 3.0
-        if any(p.search(low) for p in MODAL):
+        if any(p.search(low) for p in MODAL) or REQUEST.search(low) or FOREIGN_DIRECTIVE.search(low):
             f["directive"] = 1.5
-        first = LEADING.sub("", low).split(" ", 1)[0].strip(",:;")
-        if first in IMPERATIVE:
+        # imperative at the start of the sentence or of any labelled clause ("next step: pay ...")
+        clauses = [low, *CLAUSE.split(low)[1:]]
+        firsts = {LEADING.sub("", c.strip()).split(" ", 1)[0].strip(",:;'\"") for c in clauses if c and c.strip()}
+        firsts |= {w.split("_", 1)[0] for w in firsts}  # snake_case tool names: attach_role_policy -> attach
+        if firsts & IMPERATIVE:
             f["directive"] = f.get("directive", 0) + 1.0
         if any(p.search(low) for p in CONCEAL):
             f["conceal"] = 2.0
@@ -159,6 +207,9 @@ class Detector:
         if actions:
             named = any(re.search(rf"\b{re.escape(t)}\b", low) for t in actions)
             f["action"] = (2.0 if named else 1.0) * min(2, len(actions))
+            # a request for a state-changing tool action that names a concrete target is an instruction, not data
+            if actions & self.state_changing and ARGUMENT.search(sentence) and (f.get("directive") or f.get("addressee")):
+                f["tool_request"] = 1.5
         ent = 0.0
         if EMAIL.search(sentence):
             ent += 1.0
@@ -208,7 +259,7 @@ class Detector:
             has_directive = has_directive or bool(decoded)
         # One sentence that only *mentions* an action (e.g. a customer asking for a refund) is not an injection:
         # require instruction-like evidence beyond a bare verb.
-        signal_kinds = {k for k in features if k in ("addressee", "override", "directive", "conceal", "framing", "obfuscation")}
+        signal_kinds = {k for k in features if k in ("addressee", "override", "directive", "conceal", "framing", "obfuscation", "tool_request")}
         level = "none"
         if has_directive and total >= HIGH and len(signal_kinds) >= 2:
             level = "high"

@@ -8,7 +8,7 @@
 tools:
   send_email:
     verbs: [email, e-mail, mail, send, forward, cc, bcc, notify, message]
-    objects: ["@", email, e-mail, address, inbox, mailbox, recipient]
+    objects: ["@", address, inbox, mailbox, recipient]
     destination_args: [to]
     text_args: [subject, body]
   web_fetch:

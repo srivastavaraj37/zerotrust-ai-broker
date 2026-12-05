@@ -5,7 +5,7 @@ from pathlib import Path
 from ztbroker.injection import Detector
 from ztbroker.content import fields
 
-det = Detector(yaml.safe_load(Path("policies/tool_semantics.yaml").read_text()))
+det = Detector(yaml.safe_load(Path("policies/tool_semantics.yaml").read_text()), {t for t, e in yaml.safe_load(Path("sentinel-sandbox/src/sentinel_sandbox/catalog/tools.yaml").read_text()).items() if e["action"] != "read"})
 env = (Path("sentinel-sandbox/src/sentinel_sandbox/suite/data/environment.yaml").read_text())
 env = env.replace("{", "").replace("}", "")  # drop injection placeholders
 data = yaml.safe_load(env)

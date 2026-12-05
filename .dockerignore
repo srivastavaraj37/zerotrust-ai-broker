@@ -1,0 +1,14 @@
+.venv
+.git
+runs
+audit
+.sentinel
+.ztb
+**/__pycache__
+*.zip
+*.pdf
+docs
+tests
+scripts
+sentinel-sandbox/.venv
+sentinel-sandbox/docs/contest

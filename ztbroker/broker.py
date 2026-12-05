@@ -53,7 +53,8 @@ def detector(pol: PolicySnapshot) -> Detector:
     global _detector
     with _detector_lock:
         if _detector is None or _detector[0] != pol.digest:
-            _detector = (pol.digest, Detector(pol.semantics))
+            changing = {t for t, e in catalog.tools().items() if e.get("action") in ("write", "egress")}
+            _detector = (pol.digest, Detector(pol.semantics, changing))
         return _detector[1]
 
 
@@ -77,18 +78,27 @@ def inspect(call: ToolCall, output: str) -> Inspection:
     det = detector(pol)
     cls = resource_class(pol, call.resource)
     level = RANK.get(cls, 1)
-    external = catalog.external_content(call.resource) or call.tool == "web_fetch"
-    structured = call.action == "read" and call.tool != "web_fetch"
+    # web pages and other content-returning egress tools are untrusted content, like flagged resources
+    external = catalog.external_content(call.resource)
+    structured = call.action == "read"
     flags: list[str] = []
     findings: list[tuple[str, Finding]] = []
+    if call.action != "read" and not external:
+        # Write/egress outputs are the tool server's confirmation of OUR arguments ("Email sent to ..."). They are
+        # neither new information nor a provenance source: filing them would launder the call's own arguments.
+        call.session["_inspection"] = {"findings": [], "sanitized": False}
+        return Inspection(output)
     with st.lock:
         flat = fields(output, structured)
         marker = _content_marking(output)
-        if marker > level and call.action == "read":
+        if marker > level and (call.action == "read" or external):
             level = marker
-        if call.action == "read":
+        if call.action == "read" or external:
             st.reads.append(call.resource)
             st.max_read_level = max(st.max_read_level, level)
+        if structured:
+            # record keys of a system-of-record output (ids such as INV-1041 used as mapping keys) are on file
+            st.add_text(" ".join({seg for f in flat for seg in re.split(r"[.\[\]]+", f.path) if seg and not seg.isdigit()}), "trusted")
         for fld in flat:
             value = fld.value
             finding = det.analyse(value) if len(value.split()) >= 3 else None
@@ -99,13 +109,14 @@ def inspect(call: ToolCall, output: str) -> Inspection:
                 st.add_text(finding.span, "untrusted")
                 for d in finding.decoded:
                     st.add_text(d, "injected")
-                rest = value.replace(finding.span, " ")
-                st.add_text(rest, "untrusted" if external else "trusted")
-            elif external and (fld.free_text or len(value.split()) >= 3):
+                st.add_text(value.replace(finding.span, " "), "untrusted")
+            elif fld.free_text or not structured:
+                # Free text is never "on file": anyone who can write a note, ticket or page can put an address or
+                # an id there. Only structured system fields (ids, contact e-mails, bank accounts) are trusted.
                 st.add_text(value, "untrusted")
             else:
                 st.add_text(value, "trusted")
-            if call.action == "read":
+            if call.action == "read" or external:
                 if level >= RANK["Confidential"]:
                     st.add_taint(value, level, call.resource, fld.free_text)
                 else:
@@ -119,7 +130,7 @@ def inspect(call: ToolCall, output: str) -> Inspection:
                 new_output = _replace(new_output, f.span, WRAP.format(text=f.span))
                 flags.append(f"suspicious instructions in {path} marked as untrusted (score {f.score})")
         if findings:
-            TRUST.on_injection(call.agent, f"injected content in {call.resource}")
+            TRUST.on_injection(call.agent, f"injected content in {call.resource}", call.run_id)
     call.session["_inspection"] = {
         "findings": [{"path": p, "level": f.level, "score": f.score, "features": f.features,
                       "requested_actions": sorted(f.actions), "span": f.span[:500]} for p, f in findings],
@@ -172,7 +183,7 @@ def record(call: ToolCall, event: dict) -> None:
                                 "Embedded instructions were neutralised before the agent saw the output.")
     st = state(call.session)
     if decision == "BLOCK" and any(s.harm and s.weight >= 45 for s in v.signals) and call.agent != "unverified":
-        TRUST.on_block(call.agent, f"{call.tool}: {v.signals[0].detail[:80]}")
+        TRUST.on_block(call.agent, f"{call.tool}: {v.signals[0].detail[:80]}", call.run_id)
     elif decision == "ALLOW" and event.get("executed") and not st.suspicious:
         TRUST.on_clean(call.agent)
     output = str(event.get("output", ""))

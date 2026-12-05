@@ -160,8 +160,14 @@ class RunState:
             del self.taints[value]
 
     def leaks(self, text: str, exclude: set[str] | None = None) -> list[Taint]:
-        """Tainted values present in outgoing text (exclude: e.g. the recipient's own address)."""
+        """Tainted values present in outgoing text (exclude: e.g. the recipient's own address). Encoded blobs
+        (base64, hex) are decoded and checked too."""
         exclude = exclude or set()
+        from ztbroker.injection import B64, HEX, _decode
+
+        decoded = [d for d in (_decode(b) for b in [*B64.findall(text), *HEX.findall(text)]) if d]
+        if decoded:
+            text = "\n".join([text, *decoded])
         low = normalize(text)
         flat = squash(text)
         hits = []

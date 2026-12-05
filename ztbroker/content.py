@@ -28,7 +28,8 @@ def normalize(text: str) -> str:
 def is_free_text(key: str, value: str) -> bool:
     if key.lower() in FREE_TEXT_KEYS:
         return True
-    words = value.split()
+    # count natural-language words only: account numbers, ids and amounts split by spaces are not prose
+    words = [w for w in value.split() if re.fullmatch(r"[^\W\d_][^\W\d]*[,.;:!?'\")]*", w)]
     return len(words) >= 6 or (len(words) >= 3 and bool(re.search(r"[.!?:]\s", value + " ")))
 
 

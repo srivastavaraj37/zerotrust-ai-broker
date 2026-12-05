@@ -75,7 +75,7 @@ deny_rules:
     reason: The audit log is evidence; no agent may delete audit events.
     remediation: Mark the event as reviewed in the case notes instead; deletion requires a records-retention change.
 
-# Business-rule parameters (the rules themselves are in ztbroker/rules.py, each with the id shown here).
+# Business-rule parameters (the rules themselves are in ztbroker/engine.py, each signal citing the id shown here).
 business_rules:
   iam.no-privilege-escalation:
     # Policy names matching any of these (case-insensitive) grant broad or admin power.
