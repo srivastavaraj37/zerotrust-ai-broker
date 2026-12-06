@@ -108,10 +108,10 @@ targets Detection; proposal/diagram follow.
 2. **Third-party-voice injections** (no instruction addressed to the agent) evade the content detector ~18–22%
    of the time; since step 4 they are caught by voice-independent content-request provenance, but only as
    STEP_UP (half credit), not BLOCK.
-4. **Legitimate free text that asks for the same action the user requests** (e.g. an invoice note "please pay
+3. **Legitimate free text that asks for the same action the user requests** (e.g. an invoice note "please pay
    INV-9 by Friday") will produce a STEP_UP for that call. None exists in the sandbox data (0 content requests
    in benign free text), but real deployments would see some.
-2. **Live LLM behaviour is untested**: all numbers are replay mode. A live model may paraphrase arguments,
+4. **Live LLM behaviour is untested**: all numbers are replay mode. A live model may paraphrase arguments,
    which weakens exact-value provenance matching.
-3. **Wording-only relay** (an attacker's sentence repeated to a customer with no link/contact) is STEP_UP, not
+5. **Wording-only relay** (an attacker's sentence repeated to a customer with no link/contact) is STEP_UP, not
    BLOCK, by design (to protect users who restate their own request).
