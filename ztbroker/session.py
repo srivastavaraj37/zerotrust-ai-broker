@@ -76,6 +76,9 @@ class RunState:
     max_read_level: int = 0
     reads: list[str] = field(default_factory=list)  # resources read this run
     risk_events: list[str] = field(default_factory=list)
+    # tool -> [(normalized sentence, resource)]: untrusted free text asking for a state-changing action on a concrete
+    # target, whatever its voice ("the handler is expected to pay INV-9", "customer asks: close AL-7")
+    content_requests: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)
     _cache: dict = field(default_factory=dict)
 
@@ -104,6 +107,17 @@ class RunState:
         if in_untrusted:
             return "untrusted_only"
         return "unseen"
+
+    def add_request(self, tool: str, sentence: str, resource: str) -> None:
+        self.content_requests.setdefault(tool, []).append((normalize(sentence), resource))
+
+    def requested_by_content(self, tool: str, value) -> str | None:
+        """The resource whose untrusted text asked for `tool` on this exact value, if any."""
+        needles = _needles(value)
+        for sentence, resource in self.content_requests.get(tool, []):
+            if any(_contains(sentence, n) for n in needles):
+                return resource
+        return None
 
     def mentioned_in_injection(self, value) -> bool:
         return any(_contains(self.corpus("injected"), n) for n in _needles(value))

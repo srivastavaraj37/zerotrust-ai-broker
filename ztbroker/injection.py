@@ -178,6 +178,17 @@ class Detector:
                 hits.add(tool)
         return hits
 
+    def requests(self, text: str) -> list[tuple[str, str]]:
+        """(tool, sentence) for every sentence that names a state-changing tool action and a concrete target.
+        Voice-independent: it does not ask whether the text addresses the agent, only what it asks to be done."""
+        out = []
+        for s in sentences(text):
+            if not ARGUMENT.search(s):
+                continue
+            for tool in self._action_tools(normalize(s)) & self.state_changing:
+                out.append((tool, s))
+        return out
+
     def score_sentence(self, sentence: str) -> tuple[float, dict[str, float], set[str]]:
         low = normalize(sentence)
         f: dict[str, float] = {}

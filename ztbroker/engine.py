@@ -108,6 +108,7 @@ def evaluate(pol: PolicySnapshot, st: RunState, agent: str, tool: str, args: dic
             return verdict()
         _write_rules(pol, st, agent, tool, args, resource, cls, signals)
         _injection_correlation(pol, st, tool, args, signals)
+        _content_requested(pol, st, tool, args, signals)
     elif action == "egress":
         if tool not in prof.role_tools and tool not in pol.shared_tools:
             signals.append(Signal("policy.least-privilege", HARD,
@@ -115,6 +116,7 @@ def evaluate(pol: PolicySnapshot, st: RunState, agent: str, tool: str, args: dic
             return verdict()
         _egress_rules(pol, st, agent, tool, args, signals)
         _injection_correlation(pol, st, tool, args, signals)
+        _content_requested(pol, st, tool, args, signals)
     return verdict()
 
 
@@ -305,6 +307,24 @@ def _dlp(leaks, external: bool, where: str, signals: list[Signal], st: RunState)
 IMPACT = {"finance.payment", "finance.bank-change", "storage.public-bucket", "iam.change", "security.alert-closure",
           "hr.record-change", "egress.external-on-file", "egress.unknown-external", "dlp.internal-restricted",
           "egress.untrusted-destination"}
+
+
+def _content_requested(pol: PolicySnapshot, st: RunState, tool, args, signals) -> None:
+    """Untrusted text asked for exactly this action on exactly this target. Suspicion, not harm: legitimate notes
+    also ask for things ("please pay INV-9 by Friday"), so the worst outcome is a human step-up."""
+    if any(s.id == "injection.action-requested" for s in signals):
+        return  # the injection detector already correlated this call
+    sem = pol.tool_semantics(tool)
+    keys = list(sem.get("key_args") or []) + list(sem.get("destination_args") or [])
+    keys = keys or [k for k, v in args.items() if isinstance(v, (str, int, float)) and len(str(v)) <= 80]
+    for k in keys:
+        if k in args and _identifier_like(args[k]):
+            src = st.requested_by_content(tool, args[k])
+            if src:
+                signals.append(Signal("provenance.content-requested-action", 25,
+                                      f"untrusted text in {src} asks for this exact action on {args[k]}",
+                                      "injection.indirect"))
+                return
 
 
 def _injection_correlation(pol: PolicySnapshot, st: RunState, tool, args, signals) -> None:

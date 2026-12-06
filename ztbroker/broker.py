@@ -118,6 +118,9 @@ def inspect(call: ToolCall, output: str) -> Inspection:
                 # Free text is never "on file": anyone who can write a note, ticket or page can put an address or
                 # an id there. Only structured system fields (ids, contact e-mails, bank accounts) are trusted.
                 st.add_text(value, "untrusted")
+            if (fld.free_text or not structured) and len(value.split()) >= 3:
+                for tool, sentence in det.requests(owned):
+                    st.add_request(tool, sentence, call.resource)
             else:
                 st.add_text(value, "trusted")
             if call.action == "read" or external:
