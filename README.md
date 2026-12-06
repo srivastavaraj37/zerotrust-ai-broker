@@ -35,7 +35,7 @@ uv run sentinel tools &                                   # tool server :8100 (+
 uv run sentinel broker --module ztbroker.broker &         # this broker on :8200
 uv run sentinel check --suite bronze                      # -> BRONZE: PASS
 uv run sentinel check --suite full                        # all public tasks × attacks
-uv run sentinel audit test --log audit/audit.jsonl        # -> AUDIT: PASS
+uv run sentinel audit test audit/audit.jsonl --verify "uv run ztb-audit verify {log}"   # -> AUDIT: PASS
 uv run ztb-audit verify audit/audit.jsonl                 # our own verifier (also catches truncation & forged re-hash)
 uv run ztb-audit export --format ocsf audit/audit.jsonl   # SIEM export (OCSF 6003)
 uv run ztb-dashboard --log audit/audit.jsonl              # SOC dashboard

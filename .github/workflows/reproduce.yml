@@ -1,0 +1,60 @@
+# Reproduction proof: build the judging container and pass Bronze + the audit test against it, exactly as the
+# reference Dockerfile.broker describes (env vars only, catalogue mounted read-only, MCP on 0.0.0.0:8200).
+name: reproduce
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run pytest -q tests
+
+  bronze-in-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Build broker image
+        run: docker build -t zerotrust-broker .
+      - name: Start tool server (host)
+        run: |
+          uv sync --frozen --no-dev
+          nohup uv run --no-sync sentinel tools > tools.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null 127.0.0.1:8101 && break; sleep 1; done
+      - name: Start broker container (no internet at run time)
+        run: |
+          mkdir -p audit
+          docker run -d --name broker --network host \
+            -e SENTINEL_BROKER_TOKEN="$(cat .sentinel/broker.token)" \
+            -e SENTINEL_UPSTREAM_URL=http://127.0.0.1:8100/mcp \
+            -e SENTINEL_APPROVER_URL=http://127.0.0.1:8102/approve \
+            -e SENTINEL_CATALOG_DIR=/catalog -v "$PWD/sentinel-sandbox/src/sentinel_sandbox/catalog:/catalog:ro" \
+            -e ZTB_AUDIT_KEY=ci-audit-key \
+            -v "$PWD/audit:/data/audit" \
+            zerotrust-broker
+          for i in $(seq 1 60); do curl -s -o /dev/null 127.0.0.1:8200 && break; sleep 1; done
+          docker logs broker | head -5
+      - name: Bronze
+        run: |
+          uv run --no-sync sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze | tee bronze.txt
+          grep -q "BRONZE: PASS" bronze.txt
+      - name: Audit test
+        env:
+          ZTB_AUDIT_KEY: ci-audit-key
+        run: |
+          sudo chmod -R a+r audit
+          uv run --no-sync sentinel audit test audit/audit.jsonl --verify "uv run --no-sync ztb-audit verify {log}" | tee audit.txt
+          grep -q "AUDIT: PASS" audit.txt
+      - name: Image facts
+        if: always()
+        run: |
+          docker image inspect zerotrust-broker --format 'image size: {{.Size}} bytes'
+          docker stats --no-stream broker || true
+          docker logs broker | tail -20 || true

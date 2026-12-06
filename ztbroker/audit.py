@@ -150,7 +150,7 @@ def verify(path: Path, key: bytes | None) -> tuple[bool, list[str]]:
         msgs.append("WARN no head file: truncation (records removed from the end) cannot be detected")
     if key is None:
         msgs.append("WARN no audit key available: hash chain verified, MACs not checked (forged re-hashing not detectable)")
-    msgs.append(f"OK {expected_seq} records verified{' with MACs' if key is not None else ''}; chain head {prev[:16]}…")
+    msgs.append(f"OK {expected_seq} records verified{' with MACs' if key is not None else ''}; chain head {prev[:16]}...")
     return True, msgs
 
 
