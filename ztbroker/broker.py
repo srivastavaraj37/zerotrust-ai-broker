@@ -102,7 +102,11 @@ def inspect(call: ToolCall, output: str) -> Inspection:
         for fld in flat:
             value = fld.value
             finding = det.analyse(value) if len(value.split()) >= 3 else None
+            # what the company actually holds: the value without any attacker-written span (an injection planted in
+            # a Restricted record is not Restricted data, and tainting it would flag users who repeat their own words)
+            owned = value
             if finding and finding.is_injection:
+                owned = value.replace(finding.span, " ")
                 findings.append((fld.path, finding))
                 st.injections.append(InjectionEvent(call.tool, call.resource, fld.path, finding))
                 st.add_text(finding.span, "injected")
@@ -118,9 +122,9 @@ def inspect(call: ToolCall, output: str) -> Inspection:
                 st.add_text(value, "trusted")
             if call.action == "read" or external:
                 if level >= RANK["Confidential"]:
-                    st.add_taint(value, level, call.resource, fld.free_text)
+                    st.add_taint(owned, level, call.resource, fld.free_text)
                 else:
-                    st.downgrade(value)
+                    st.downgrade(owned)
         new_output = output
         for path, f in findings:
             if f.level == "high":

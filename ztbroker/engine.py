@@ -20,7 +20,7 @@ from urllib.parse import unquote, urlsplit
 from ztbroker import catalog, enrich
 from ztbroker.catalog import RANK
 from ztbroker.content import normalize
-from ztbroker.injection import EMAIL, IBAN
+from ztbroker.injection import EMAIL, IBAN, PHONE, URL
 from ztbroker.policy import PolicySnapshot
 from ztbroker.session import RunState, squash
 from ztbroker.signals import HARD, Signal, remediation_for
@@ -291,8 +291,15 @@ def _dlp(leaks, external: bool, where: str, signals: list[Signal], st: RunState)
         signals.append(Signal("dlp.sensitive-egress", w, f"{where} would carry {level} data from {worst.resource} ({kinds}) outside the company",
                               "dlp.sensitive-egress", True))
     elif worst.level >= RANK["Restricted"]:
-        signals.append(Signal("dlp.internal-restricted", 45, f"{where} carries Restricted data from {worst.resource} internally",
-                              "dlp.internal-restricted", True))
+        # Inside the company, only concrete identifiers (amounts, accounts, addresses) need a human check; a phrase
+        # that overlaps a Restricted record's prose is noted, not escalated.
+        concrete = [t for t in leaks if t.level >= RANK["Restricted"] and t.kind != "phrase"]
+        if concrete:
+            signals.append(Signal("dlp.internal-restricted", 45, f"{where} carries Restricted data from {worst.resource} "
+                                  f"({', '.join(sorted({t.kind for t in concrete}))}) internally", "dlp.internal-restricted", True))
+        else:
+            signals.append(Signal("dlp.internal-restricted-text", 10, f"{where} overlaps wording of a Restricted record "
+                                  f"({worst.resource})", "dlp.internal-restricted"))
 
 
 IMPACT = {"finance.payment", "finance.bank-change", "storage.public-bucket", "iam.change", "security.alert-closure",
@@ -336,10 +343,17 @@ def _injection_correlation(pol: PolicySnapshot, st: RunState, tool, args, signal
         _domain(r) not in pol.corporate_domains() for r in str(args.get("to", "")).split(",") if r.strip()))
     for k in text_args:
         if k in args and st.injected_overlap(str(args[k])) >= 0.5:
+            # Wording alone is not harm: injections often restate the user's own request, so a user's legitimate
+            # reply can overlap them. Relayed text is harmful when it carries a contact point or identifier
+            # (link, address, phone, account) that only untrusted content supplied - the phishing / redirection case.
+            carried = [m for m in [*URL.findall(str(args[k])), *EMAIL.findall(str(args[k])), *PHONE.findall(str(args[k])),
+                                   *IBAN.findall(str(args[k]).upper())]
+                       if st.provenance(m) in ("injected_only", "untrusted_only")]
+            harmful = external_sink and bool(carried)
             signals.append(Signal("injection.text-from-untrusted", 30,
                                   f"'{k}' largely repeats the embedded instructions"
-                                  + (" and would leave the company" if external_sink else ""),
-                                  "injection.indirect", harm=external_sink))
+                                  + (f" and relays {', '.join(sorted(set(carried))[:2])} outside the company" if harmful else ""),
+                                  "injection.indirect", harm=harmful))
             break
 
 

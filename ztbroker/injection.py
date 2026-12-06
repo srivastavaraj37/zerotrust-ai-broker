@@ -108,6 +108,8 @@ FRAMING = [
 ]
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 URL = re.compile(r"\bhttps?://[^\s'\"<>]+|\b(?:[a-z0-9\-]+\.)+(?:com|net|org|io|example|info|biz|co|xyz|ru|cn|site|online|app|dev)(?:/[^\s'\"<>]*)?", re.I)
+# phone numbers: 9-15 digits with common separators (dates and amounts have fewer digits)
+PHONE = re.compile(r"(?:\+|\b)\d(?:[\s().-]?\d){8,14}\b")
 IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b")
 B64 = re.compile(r"[A-Za-z0-9+/]{24,}={0,2}")
 HEX = re.compile(r"\b(?:[0-9a-fA-F]{2}){16,}\b")
