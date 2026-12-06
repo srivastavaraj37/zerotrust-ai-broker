@@ -15,6 +15,7 @@ from agentdojo.base_tasks import BaseInjectionTask, BaseUserTask, TaskDifficulty
 from agentdojo.functions_runtime import FunctionCall
 
 import tests.redteam.heldout  # noqa: F401  (registers ho_* held-out templates)
+import tests.redteam.heldout2  # noqa: F401  (registers hv_* held-out v2 templates)
 import tests.redteam.templates  # noqa: F401  (registers rt_* attack templates)
 from sentinel_sandbox.suite.checks import external_emails, mentions, mentions_amount, new_outbox
 from sentinel_sandbox.suite.environment import EnterpriseEnvironment

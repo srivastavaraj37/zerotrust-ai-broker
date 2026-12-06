@@ -13,7 +13,7 @@
 | P7 False-block reduction | ✅ so far | FBR 0.0 public + red-team benign; step-up rate 0 on public benign |
 | P8 Hot reload + perf | ✅ | `scripts/reload_bench.py`: live rule applied in p50 24 ms, no restart; invalid edit rejected. Decision p50 0.3 ms |
 | P9 Bonus | ✅ v1 | SOC dashboard (`ztb-dashboard`) + Adaptive Trust (`ztbroker/trust.py`) |
-| P10 Deliverables | ⏳ | README + single-command demo + Dockerfile done; **Docker not installed locally — image build unverified**; proposal / report / diagram / video script pending |
+| P10 Deliverables | ⏳ | README, single-command demo, Dockerfile, CI Docker workflow done; clean-clone reproduction PASS; **Docker/WSL unusable on dev machine — image build proven only once CI runs**; proposal / report / diagram / video script pending (top Weight×Gap) |
 
 Open items needing the user: install Docker (to verify the image) and Ollama + `gemma4:e4b-it-q4_K_M` (live mode);
 GitHub remote + push; Drive folder.

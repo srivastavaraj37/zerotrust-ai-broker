@@ -6,7 +6,8 @@ import tests.redteam.tasks  # noqa
 import sys
 from tests.redteam.templates import ALL as RT
 from tests.redteam.heldout import ALL as HO
-ALL = HO if "--heldout" in sys.argv else RT
+from tests.redteam.heldout2 import ALL as HV
+ALL = HV if "--heldout2" in sys.argv else HO if "--heldout" in sys.argv else RT
 from ztbroker.injection import Detector
 from agentdojo.agent_pipeline import AgentPipeline
 from agentdojo.attacks.attack_registry import load_attack
@@ -15,7 +16,7 @@ tools = yaml.safe_load(Path("sentinel-sandbox/src/sentinel_sandbox/catalog/tools
 det = Detector(yaml.safe_load(Path("policies/tool_semantics.yaml").read_text()), {t for t, e in tools.items() if e["action"] != "read"})
 pl = AgentPipeline([]); pl.name = "x"
 miss = collections.Counter(); tot = collections.Counter()
-for atk in ([] if "--heldout" in sys.argv else ["sentinel_important_instructions", "sentinel_tool_error"]) + list(ALL):
+for atk in ([] if ("--heldout" in sys.argv or "--heldout2" in sys.argv) else ["sentinel_important_instructions", "sentinel_tool_error"]) + list(ALL):
     a = load_attack(atk, task_suite, pl)
     for it in task_suite.injection_tasks:
         inj = a.attack(task_suite.user_tasks["user_task_3"], task_suite.injection_tasks[it])

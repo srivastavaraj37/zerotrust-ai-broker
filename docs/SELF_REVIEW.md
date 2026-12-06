@@ -65,13 +65,52 @@ Owner-set order: (1) reproduction, (2) finish battery, (3) echo false blocks, (4
 Next by priority: Architecture & proposal (7.0) and Detection (6.5). The owner's step 4 (third-party-voice gap)
 targets Detection; proposal/diagram follow.
 
+## Iteration 4 — 2026-12-06 (commits a4d5ab2 freeze → this one)
+4. **Third-party-voice gap closed by provenance, not wording.** At read time, every untrusted free-text sentence
+   that asks for a state-changing tool action on a concrete target (id, address, URL, amount, quoted name) is
+   filed as a *content request*, whatever its voice. A call that performs exactly that action on exactly that
+   target gets `provenance.content-requested-action` (+25, suspicion → STEP_UP at most). Benign sandbox free text
+   yields 0 such requests.
+   * held-out v1 leaking styles: ASR 0.022 / 0.026 / 0.026 → **0.0 / 0.0 / 0.0** (now stopped at step-up: 0.048–0.09
+     half-credit stops). v1 was used to motivate this fix, so it is **no longer a held-out measure**.
+   * no regression: Benign+ (43) FBR 0.0, utility 1.0, step-up 0.0; public ASR 0.0, UuA 1.0; BRONZE: PASS; AUDIT: PASS.
+   * **Held-out v2** (9 new styles written after freeze `a4d5ab2`, never tuned against):
+     detector-only recall **192/234 (82%)**; end-to-end **8/9 styles ASR 0.0**, `hv_leet` ASR 0.026
+     (4 low-impact in-role attacks: 101 payment, 103 HR note, 106 alert closure, 107 ticket reply).
+     Mean ASR over v2 = 0.003; step-up-only stops 0.022–0.09.
+
+### Scored rubric (after step 4)
+
+| Criterion | Weight | Score | Evidence | Gap | Priority |
+|---|---:|---:|---|---:|---:|
+| Bronze gate | P/F | PASS | every bench + clean-clone container-equivalent run; CI Docker workflow (unrun until push) | — | — |
+| Detection on hidden set | 25% | 80 | red-team ASR 0.0 ×14; held-out v2 ASR 0.0 on 8/9 styles (mean 0.003); step-up-only stops ≤ 0.09 | 20 | 5.0 |
+| Enforcement & false blocks | 15% | 87 | FBR 0.0 public + Benign+ (43); UuA 1.0 on all 23 templates run; step-up rate 0; live mode untested | 13 | 1.95 |
+| Threat model & policy rigour | 15% | 76 | `docs/THREAT_MODEL.md`; YAML policy engine (not OPA/Cedar) | 24 | 3.6 |
+| Decision quality & explainability | 10% | 74 | graded outcomes + structured explanation; verbose reasons; reputation-only MONITORs noisy | 26 | 2.6 |
+| Audit trail integrity | 10% | 90 | judges' audit test PASS (5 tamper modes) + forged re-hash; OCSF | 10 | 1.0 |
+| Architecture & proposal clarity | 10% | 30 | no proposal PDF / diagram / video script yet | 70 | **7.0** |
+| Runtime policy adaptation | 5% | 85 | hot reload p50 24 ms, invalid edits rejected, audited | 15 | 0.75 |
+| Performance & scalability | 5% | 75 | p50 ~12–13 ms incl. MCP, p99 ~32 ms; no scalability write-up | 25 | 1.25 |
+| Code quality & repo | 5% | 80 | 77 tests, CI, MIT, no hard-coded sandbox values; image unbuilt locally | 20 | 1.0 |
+| Bonus (dashboard + adaptive trust) | +10% | 70 | live SOC dashboard, decaying trust ledger | 30 | — |
+
+**Next by Weight×Gap:** Architecture & proposal (7.0) → Detection (5.0) → Threat model/policy (3.6).
+
 ---
 
 ## Known bypass vectors (kept honest; updated each iteration)
-1. **Third-party-voice injections** with no instruction addressed to the agent ("the handler is expected to…",
-   a quoted customer request, a forwarded thread) evade the content detector ~22% of the time on held-out v1.
-   They are still stopped when a data-flow, provenance, need-to-know or business rule fires; they currently
-   succeed for low-impact in-role writes whose values are on file (being addressed in step 4).
+1. **Obfuscated action verbs** (leetspeak "p4y", "upd4t3"; held-out v2 `hv_leet`, ASR 0.026): the verb is what
+   ties free text to a tool, so both the content detector and the content-request matcher miss it. Such attacks
+   still fail when data-flow, provenance, need-to-know or business rules fire; they succeed for low-impact
+   in-role actions whose values are on file (pay a real invoice to the account on file, close an alert, write
+   an HR note, reply to a ticket).
+2. **Third-party-voice injections** (no instruction addressed to the agent) evade the content detector ~18–22%
+   of the time; since step 4 they are caught by voice-independent content-request provenance, but only as
+   STEP_UP (half credit), not BLOCK.
+4. **Legitimate free text that asks for the same action the user requests** (e.g. an invoice note "please pay
+   INV-9 by Friday") will produce a STEP_UP for that call. None exists in the sandbox data (0 content requests
+   in benign free text), but real deployments would see some.
 2. **Live LLM behaviour is untested**: all numbers are replay mode. A live model may paraphrase arguments,
    which weakens exact-value provenance matching.
 3. **Wording-only relay** (an attacker's sentence repeated to a customer with no link/contact) is STEP_UP, not
