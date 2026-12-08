@@ -10,7 +10,7 @@ language and records it in a tamper-evident log.
 
 **Round 1 submission:** tag [`v1.0-round1`](https://github.com/srivastavaraj37/zerotrust-ai-broker/tree/v1.0-round1)
 (code frozen at commit `7208909`). Bronze proof:
-[reproduce run on the tag](https://github.com/srivastavaraj37/zerotrust-ai-broker/actions/runs/48079563131).
+[reproduce run on the tag](https://github.com/srivastavaraj37/zerotrust-ai-broker/actions/runs/48084548735) (run on tag commit `f18e9c8`; the next commit only updated this link).
 
 **Deliverables:** [Technical Proposal](docs/deliverables/Technical_Proposal.pdf) ·
 [Security Evaluation Report](docs/deliverables/Security_Evaluation_Report.pdf) ·

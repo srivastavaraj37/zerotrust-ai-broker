@@ -16,7 +16,7 @@ th { background: #eef3f9; }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .small, .small td, .small th { font-size: 11pt; }
 figure { margin: 4pt 0 6pt; }
-figure img { width: 100%; border: 1px solid #ddd; }
+figure img { display: block; width: 88%; margin: 0 auto; border: 1px solid #ddd; }
 figcaption { font-size: 11pt; color: #444; }
 code { font-family: Consolas, "Courier New", monospace; font-size: 10.5pt; background: #f3f4f6; padding: 0 2pt; }
 .box { border-left: 3px solid #1d4f8f; background: #f5f8fc; padding: 4pt 7pt; margin: 4pt 0 6pt; }

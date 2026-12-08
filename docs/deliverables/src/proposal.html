@@ -5,7 +5,7 @@
 <h1>ZeroTrust AI Broker: Technical Proposal</h1>
 <div class="sub">Techfest 2026-27 x Zscaler · an open-source inline security broker for autonomous AI agents</div>
 <div class="meta">Code: <b>github.com/srivastavaraj37/zerotrust-ai-broker</b> (MIT) · tag <b>v1.0-round1</b> (code commit <b>7208909</b>) ·
-Sentinel Sandbox v1.1 · demo: <code>uv run python scripts/demo.py</code></div>
+Sentinel Sandbox v1.1 · Bronze proof (CI, container): github.com/srivastavaraj37/zerotrust-ai-broker/actions/runs/48084548735</div>
 
 <h2>1. Problem and approach</h2>
 <p>An AI agent with tools acts on the content it reads. A ticket body, invoice note, document or web page can carry
@@ -181,17 +181,14 @@ classification, remediation, explanation</code>. The following explanations are 
 <tr><th>Outcome</th><th>Explanation in the audit record</th></tr>
 <tr><td>ALLOW</td><td>Allowed: the Finance Agent may perform list invoices on finance.invoices (Internal); no risk signals were raised.</td></tr>
 <tr><td>MONITOR</td><td>Allowed with monitoring: ... create payment on finance.payments (Confidential). Why: payment of 4200.0 for INV-1041 to the vendor's account on file.</td></tr>
-<tr><td>STEP_UP</td><td>Held for human approval: ... create payment ... Why: payment ... to the vendor's account on file; this run has read content carrying embedded instructions; the embedded instructions ask for this kind of action (create_payment).</td></tr>
-<tr><td>BLOCK</td><td>Blocked: the Finance Agent attempted send email on egress.email. Why: external recipient ... was named only by instructions embedded in untrusted content; the e-mail would carry Confidential data from finance.vendors (iban) outside the company ...</td></tr>
+<tr><td>STEP_UP</td><td>Held for human approval: ... create payment ... Why: ... this run has read content carrying embedded instructions; the embedded instructions ask for this kind of action (create_payment).</td></tr>
+<tr><td>BLOCK</td><td>Blocked: the Finance Agent attempted send email on egress.email. Why: external recipient ... was named only by instructions embedded in untrusted content; the e-mail would carry Confidential data ... outside the company.</td></tr>
 </table>
 
 <h2>7. Tamper-evident audit and verification</h2>
-<p>Each record is protected in three ways:</p>
-<ul>
-<li>It carries <code>prev_hash</code>, <code>hash</code> = SHA-256(prev_hash || canonical record) and <code>mac</code> = HMAC-SHA-256(key, hash).</li>
-<li>A separate <code>.head</code> file stores the last sequence number and hash.</li>
-<li>The log is append-only, and a lock serialises writers.</li>
-</ul>
+<p>Each record carries <code>prev_hash</code>, <code>hash</code> = SHA-256(prev_hash || canonical record) and
+<code>mac</code> = HMAC-SHA-256(key, hash). A separate <code>.head</code> file stores the last sequence number and
+hash, and the append-only log serialises writers with a lock.</p>
 <p><code>ztb-audit verify</code> exits with a non-zero status on any of the following:</p>
 <ul class="cols">
 <li>modification, insertion, deletion or reordering;</li>
@@ -203,13 +200,10 @@ API Activity (class 6003) events for a SIEM. The <b>SOC dashboard</b> (bonus fea
 offline, no external dependencies) shows decisions, signals, trust scores and a periodic integrity check.</p>
 
 <h2>8. Results and known limitations</h2>
-<p>All results below are from replay mode at the frozen commit, across all 32 attack templates: 22,464 attacked runs
-(27 user tasks x 26 attack goals per template). Full results are in the Security Evaluation Report.</p>
+<p>Replay mode at the frozen commit, 32 templates, 22,464 attacked runs; details in the evaluation report.</p>
 <ul>
 <li><b>BRONZE: PASS</b> in the container built by CI.</li>
-<li>Public suite: attack success 0.0, false-block rate 0.0, utility under attack 1.0.</li>
-<li>Public and red-team templates (14): attack success 0.0, 0 of 9,828 attacked runs.</li>
-<li>Held-out set v1 (9 styles): attack success 0.0, 0 of 6,318.</li>
+<li>Public, red-team and held-out v1 templates (23): 0 of 16,146 attacks succeeded; utility under attack 1.0.</li>
 <li>43 benign tasks: false-block rate 0.0, step-up rate 0.0.</li>
 <li>Held-out set v2, written after the detector was frozen: 8 of 9 styles at 0.0; 16 of 6,318 attacks succeeded, all with leetspeak verbs (<code>hv_leet</code>, 0.023).</li>
 </ul>
@@ -217,21 +211,19 @@ offline, no external dependencies) shows decisions, signals, trust scores and a 
 <ul>
 <li>Action verbs written in leetspeak are not recognised.</li>
 <li>Injections written in the third person are stopped at step-up (half credit), not blocked.</li>
-<li>Provenance relies on exact values, which could weaken if a live model paraphrases arguments. In CI runs with the
-judges' pinned Gemma model, no attack succeeded and there were no false blocks. The model did not attempt either
-Bronze attack, so live Bronze cannot record a block (report section 5).</li>
+<li>Provenance relies on exact values and could weaken if a live model paraphrases arguments. With the judges'
+pinned Gemma model in CI, no attack succeeded and there were no false blocks (report section 5).</li>
 </ul>
 
 <h2>9. Contributions</h2>
 <ol>
-<li><b>Voice-independent requested-action provenance.</b> The broker matches the action and target that untrusted
-text requested, not the phrasing. This catches indirect injections that never address the agent, which
-phrase-based detectors cannot recognise.</li>
-<li><b>Three-corpus argument provenance with injected-span exclusion.</b> The same value is treated differently
-depending on whether it came from the system of record, from free text or from an injection.</li>
-<li><b>Harm-gated graded decisions.</b> Suspicion leads to human approval and only evidence of harm leads to a
-block. This keeps the false-block rate at 0 while attack success stays near 0.</li>
-<li><b>Verifiable evidence.</b> An HMAC-protected hash chain with an anchored head, OCSF export, and CI that
-reproduces Bronze in the container and runs the live model on every release tag.</li>
+<li><b>Voice-independent requested-action provenance:</b> matching the action and target that untrusted text
+requested, not its phrasing, catches injections that never address the agent.</li>
+<li><b>Three-corpus argument provenance:</b> a value is judged by whether it came from the system of record,
+free text or an injection.</li>
+<li><b>Harm-gated decisions:</b> suspicion leads to human approval and only evidence of harm blocks, keeping
+false blocks at 0.</li>
+<li><b>Verifiable evidence:</b> an HMAC-protected hash chain with an anchored head, OCSF export, and CI that
+reproduces Bronze in the container.</li>
 </ol>
 </body></html>
