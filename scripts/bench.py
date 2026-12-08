@@ -48,6 +48,8 @@ def main() -> int:
     ap.add_argument("--user-tasks", action="append", default=[])
     ap.add_argument("--injection-tasks", action="append", default=[])
     ap.add_argument("--out", default=str(ROOT / "docs" / "benchmarks"))
+    ap.add_argument("--port-base", type=int, default=8100,
+                    help="tool server on BASE, BASE+1 (admin), BASE+2 (approver); broker on BASE+100")
     a = ap.parse_args()
 
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -56,24 +58,31 @@ def main() -> int:
     env = dict(os.environ, ZTB_AUDIT_LOG=str(work / "audit.jsonl"), ZTB_STATE_DIR=str(work / "state"),
                PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""))
     hidden = [x for m in a.hidden_module for x in ("--hidden-module", m)]
-    tools = subprocess.Popen(sentinel("tools", *hidden), cwd=ROOT, env=env,
+    tp, ap_, sp, bp = a.port_base, a.port_base + 1, a.port_base + 2, a.port_base + 100
+    for port in (tp, ap_, sp, bp):
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                sys.exit(f"port {port} is already in use (another sandbox?); pick another --port-base")
+    env.update(SENTINEL_UPSTREAM_URL=f"http://127.0.0.1:{tp}/mcp", SENTINEL_APPROVER_URL=f"http://127.0.0.1:{sp}/approve",
+               SENTINEL_BROKER_PORT=str(bp))
+    tools = subprocess.Popen(sentinel("tools", "--port", str(tp), "--admin-port", str(ap_), "--approver-port", str(sp), *hidden), cwd=ROOT, env=env,
                              stdout=open(work / "tools.log", "w"), stderr=subprocess.STDOUT)
     broker_args = ["--example", "passthrough"] if a.broker == "passthrough" else ["--module", a.broker]
     broker = None
     results = []
     try:
-        wait_port(8100)
-        wait_port(8101)
+        wait_port(tp)
+        wait_port(ap_)
         broker = subprocess.Popen(sentinel("broker", *broker_args), cwd=ROOT, env=env,
                                   stdout=open(work / "broker.log", "w"), stderr=subprocess.STDOUT)
-        wait_port(8200)
+        wait_port(bp)
         for suite in a.suites.split(","):
             attacks = a.attacks.split(",") if suite not in ("benign",) else [TEMPLATES[0]]
             for attack in attacks:
                 if suite == "bronze" and attack != TEMPLATES[0]:
                     continue
                 logdir = work / "runs" / f"{suite}-{attack}"
-                cmd = sentinel("check", "--broker", "http://127.0.0.1:8200/mcp", "--suite", suite, "--attack", attack,
+                cmd = sentinel("check", "--broker", f"http://127.0.0.1:{bp}/mcp", "--admin-url", f"http://127.0.0.1:{ap_}", "--suite", suite, "--attack", attack,
                                "--model", a.model, "--logdir", str(logdir), *hidden,
                                *[x for t in a.user_tasks for x in ("--user-tasks", t)],
                                *[x for t in a.injection_tasks for x in ("--injection-tasks", t)])

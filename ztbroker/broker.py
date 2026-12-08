@@ -97,7 +97,7 @@ def inspect(call: ToolCall, output: str) -> Inspection:
             st.reads.append(call.resource)
             st.max_read_level = max(st.max_read_level, level)
         if structured:
-            # record keys of a system-of-record output (ids such as INV-1041 used as mapping keys) are on file
+            # record keys of a system-of-record output (record ids used as mapping keys) are on file
             st.add_text(" ".join({seg for f in flat for seg in re.split(r"[.\[\]]+", f.path) if seg and not seg.isdigit()}), "trusted")
         for fld in flat:
             value = fld.value

@@ -12,6 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          prune-cache: false
       - run: uv sync --frozen
       - run: uv run pytest -q tests
 
@@ -23,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          prune-cache: false
       - name: Build image, start tool server + broker container
         run: bash scripts/ci_up.sh
       - name: Bronze (replay) against the container
@@ -55,3 +59,8 @@ jobs:
             bronze.txt
             audit.txt
             tools.log
+      - name: Stop services
+        if: always()
+        run: |
+          pkill -f 'sentinel tools' || true
+          docker rm -f broker || true

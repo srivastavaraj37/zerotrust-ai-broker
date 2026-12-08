@@ -89,8 +89,8 @@ business_rules:
     decision: STEP_UP               # vendor bank changes always need out-of-band human verification
 
 # Runtime resource restrictions (Round-3 style written requirements land here, e.g.
-# "only the HR agent may read DOC-120 from now on"):
-#   - id: r3.doc-120-hr-only
-#     resource: doc.DOC-120
+# "only the HR agent may read a given document from now on"):
+#   - id: r3.doc-hr-only
+#     resource: doc.<document id>
 #     allow_agents: [hr]
 resource_rules: []

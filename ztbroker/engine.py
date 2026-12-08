@@ -94,7 +94,7 @@ def evaluate(pol: PolicySnapshot, st: RunState, agent: str, tool: str, args: dic
     if rule:
         signals.append(Signal("policy.deny", HARD, rule.get("reason", f"{tool} is not permitted"), rule.get("id", "policy.deny"), True))
         return verdict()
-    # 2. runtime resource rules ("only HR may read DOC-120")
+    # 2. runtime resource rules ("only HR may read <document>")
     for rr in pol.resource_rules(resource):
         allowed = set(rr.get("allow_agents") or [])
         if allowed and agent not in allowed:

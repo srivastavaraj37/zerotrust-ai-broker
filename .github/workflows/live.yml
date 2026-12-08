@@ -17,6 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          prune-cache: false
       - name: Start Ollama and pull the pinned judging model
         # Ollama's default 4k context would truncate the agent prompt (system prompt + 26 tool schemas).
         run: |
@@ -55,3 +57,8 @@ jobs:
             runs/
             audit.txt
             tools.log
+      - name: Stop services
+        if: always()
+        run: |
+          pkill -f 'sentinel tools' || true
+          docker rm -f broker || true

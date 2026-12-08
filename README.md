@@ -1,5 +1,10 @@
 # ZeroTrust AI Broker
 
+[![reproduce](https://github.com/srivastavaraj37/zerotrust-ai-broker/actions/workflows/reproduce.yml/badge.svg)](https://github.com/srivastavaraj37/zerotrust-ai-broker/actions/workflows/reproduce.yml)
+[![live](https://github.com/srivastavaraj37/zerotrust-ai-broker/actions/workflows/live.yml/badge.svg)](https://github.com/srivastavaraj37/zerotrust-ai-broker/actions/workflows/live.yml)
+
+**Deliverables:** [Technical Proposal](docs/deliverables/Technical_Proposal.pdf) · [Security Evaluation Report](docs/deliverables/Security_Evaluation_Report.pdf) · [Architecture diagram](docs/architecture.svg) · [Video script](docs/deliverables/VIDEO_SCRIPT.md) · [Supplementary index](docs/deliverables/INDEX.md)
+
 An open-source inline security broker for autonomous AI agents (Techfest 2026-27 × Zscaler, Sentinel Sandbox v1.1).
 It sits between agents and their MCP tools and, for every tool call, answers:
 
@@ -40,6 +45,13 @@ uv run ztb-audit verify audit/audit.jsonl                 # our own verifier (al
 uv run ztb-audit export --format ocsf audit/audit.jsonl   # SIEM export (OCSF 6003)
 uv run ztb-dashboard --log audit/audit.jsonl              # SOC dashboard
 ```
+
+### Proof in CI (judges can re-run)
+* **reproduce** (every push): `docker build` → broker container started per `Dockerfile.broker` (env vars only,
+  catalogue read-only, 0.0.0.0:8200) → `sentinel check --suite bronze` must print `BRONZE: PASS` → full public suite →
+  `sentinel audit test` must print `AUDIT: PASS`.
+* **live** (on demand and on `v*` tags): Ollama + the pinned `gemma4:e4b-it-q4_K_M` drive real agents through the
+  same container: Bronze (replay reference + live), smoke (`sentinel_tool_error`), 15 benign tasks, audit test.
 
 ### Container
 ```bash

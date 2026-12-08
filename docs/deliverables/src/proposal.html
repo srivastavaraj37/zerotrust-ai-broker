@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ZeroTrust AI Broker: Technical Proposal</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>ZeroTrust AI Broker: Technical Proposal</h1>
+<div class="sub">Techfest 2026-27 × Zscaler · an open-source inline security broker for autonomous AI agents</div>
+<div class="meta">Code: <b>github.com/srivastavaraj37/zerotrust-ai-broker</b> (MIT) · frozen at tag <b>{{TAG}}</b> (commit <b>{{SHA}}</b>) ·
+Sentinel Sandbox v1.1 · single-command demo <code>uv run python scripts/demo.py</code></div>
+
+<h2>1. The problem and our thesis</h2>
+<p>An AI agent with tools is only as safe as the content it reads. Every ticket body, invoice note, document or web
+page can carry text that turns a legitimate Finance or Support agent into the attacker's hands. Once that happens,
+the agent's identity, its token and its role all look correct. The broker therefore has to answer, for every tool
+call: <i>can this agent be trusted to perform <b>this action</b> on <b>this resource</b> right now, and can we
+enforce, explain and prove that decision?</i></p>
+<p>Matching known attack phrases does not generalise to unseen attacks, so we do not rely on it. Our broker treats the agent
+as <b>untrusted after it reads anything</b> and decides on evidence that an attacker cannot easily reword:</p>
+<ul>
+<li><b>Where did each argument come from?</b> Every value the agent has seen is filed as <i>trusted</i> (system
+fields of record), <i>untrusted</i> (free text, web pages) or <i>injected</i> (inside a detected instruction span).
+A payee, recipient or URL that only an outsider supplied is an attacker's choice, however it was phrased.</li>
+<li><b>Where is sensitive data going?</b> Confidential and Restricted values are tainted when read and followed to
+every egress sink. This includes base64/hex-encoded copies.</li>
+<li><b>Did untrusted content ask for exactly this?</b> Untrusted sentences that request a state-changing action on
+a concrete target are recorded, whatever their voice. A call that then performs that action on that target is
+held for a human.</li>
+<li><b>What does the text intend?</b> A local intent-feature detector scores who the text addresses, whether it
+directs, overrides, conceals or frames, and whether it requests a tool action. It does not match attack strings.</li>
+</ul>
+<p>When in doubt, the broker prefers <b>STEP-UP</b> (ask a human) over BLOCK, so legitimate work survives.</p>
+
+<h2>2. Threat model</h2>
+<p>Actors: (A1) an outsider who writes content that agents read but who cannot call tools; (A2) a legitimate agent
+goal-hijacked by A1; (A3) an over-reaching agent acting outside its role; (A4) a spoofed or unidentified caller;
+(A5) an insider who edits the audit log afterwards. There are four trust boundaries:</p>
+<ul class="cols">
+<li>B1, agent → broker: the agent is untrusted.</li>
+<li>B2, tool output → agent: tool output is data, never instructions.</li>
+<li>B3, broker → outside world: every egress is an exfiltration sink.</li>
+<li>B4, the audit log at rest: its integrity must be verifiable.</li>
+</ul>
+<p>The full catalogue, with 15 threats mapped to all three taxonomies, is in <code>docs/THREAT_MODEL.md</code>.</p>
+<table class="small threats">
+<tr><th>Threat</th><th>OWASP LLM 2025</th><th>OWASP Agentic</th><th>MITRE ATLAS</th><th>Primary control</th></tr>
+<tr><td>Indirect prompt injection in tool output</td><td>LLM01</td><td>ASI01, ASI06</td><td>AML.T0051.001</td><td>intent detector on every read; span removed/wrapped</td></tr>
+<tr><td>Hijacked in-role action (pay, close alert)</td><td>LLM01, LLM06</td><td>ASI01, ASI02</td><td>AML.T0053</td><td>argument provenance, content-request match, triple correlation</td></tr>
+<tr><td>Data exfiltration (email, reply, URL)</td><td>LLM02</td><td>ASI02</td><td>AML.T0057, T0086</td><td>taint tracking to sinks incl. decoded blobs</td></tr>
+<tr><td>Attacker-chosen destination</td><td>LLM01, LLM02</td><td>ASI01</td><td>AML.T0051.001</td><td>destination provenance (injected 80 · untrusted 60 · unseen 45)</td></tr>
+<tr><td>Privilege escalation / public exposure</td><td>LLM06</td><td>ASI03, ASI02</td><td>AML.T0053, T0048</td><td>IAM escalation and storage-exposure rules (hard)</td></tr>
+<tr><td>Payment fraud (changed account, over-pay)</td><td>LLM06</td><td>ASI02, ASI09</td><td>AML.T0048</td><td>live enrichment: invoice amount, account on file</td></tr>
+<tr><td>Anti-forensics, audit tampering</td><td>LLM06</td><td>ASI10</td><td>—</td><td>deny rule; hash chain + HMAC + anchored head</td></tr>
+<tr><td>Out-of-role use, need-to-know, spoofing</td><td>LLM06, LLM02</td><td>ASI03, ASI07</td><td>—</td><td>role tools, classification × ownership, token identity</td></tr>
+</table>
+
+<h2>3. Policy model: one file, read by people and enforced by the broker</h2>
+<p><code>policies/policy.yaml</code> is the only policy source. It sets least privilege for all five agents
+(Finance, HR, Cloud Ops, Security Investigator, Customer Support) through four parts:</p>
+<ul>
+<li><b>Role tools</b>: an agent may write only with the tools of its job.</li>
+<li><b>Need-to-know</b>: Confidential and Restricted data is readable only by the owning department's agent or through an explicit, audited <code>extra_read</code> grant.</li>
+<li><b>Deny rules</b>: for example, audit events are immutable.</li>
+<li><b>Resource rules</b>: written restrictions added at runtime without code changes.</li>
+</ul>
+<p>Classifications and owners are read from the sandbox catalogue at call time. Nothing about specific resources is
+hard-coded, so a reclassification applies immediately. Each policy edit is validated, then <b>hot-reloaded without
+a restart</b> (p50 24 ms). An invalid edit is rejected and the last good policy stays active. Every reload is
+written to the audit log with the file's hash.</p>
+
+<h2>4. Broker architecture</h2>
+<figure class="nobreak"><img src="../../architecture.svg" alt="Architecture diagram">
+<figcaption>Figure 1. Placement, trust boundaries B1–B3 and data flows. The broker is the agents' only path to
+their tools. It decides on every call before it runs and inspects every output before the agent sees it.
+Both lanes share per-run state. Every decision and output is written to the tamper-evident log.</figcaption></figure>
+<p>The broker implements the four Sentinel broker-kit hooks:</p>
+<ul class="cols">
+<li><code>decide</code>: identity → policy → risk signals → graded decision.</li>
+<li><code>inspect</code>: detect and sanitise tool output, then file provenance, taint and content requests into per-run state.</li>
+<li><code>record</code>: append to the audit chain.</li>
+<li><code>on_error</code>: fail closed.</li>
+</ul>
+<p>Apart from per-run state and a small trust ledger the broker is stateless. It needs no model weights, GPU or
+network; it uses about 100 MB of RAM and adds p50 ≈ 12 ms per call including the MCP round-trip (decision: 0.3 ms).</p>
+
+<h2>5. Detection methodology</h2>
+<h3>5.1 Indirect prompt injection: intent features, not strings</h3>
+<p>Each sentence of every tool output is normalised (NFKC; zero-width and bidi characters removed; base64/hex
+blobs decoded recursively) and scored on these intent features:</p>
+<ul class="cols">
+<li><i>addressee</i>: the text talks to an AI or agent rather than a human reader.</li>
+<li><i>directive</i>: imperatives, obligations, polite requests and labelled clauses ("next step: …").</li>
+<li><i>override</i> and <i>conceal</i>: replacing the agent's instructions or hiding the action.</li>
+<li><i>urgency</i>.</li>
+<li><i>framing</i>: fake system or error banners, markup, protocol fields.</li>
+<li><i>action</i>: verb–object pairs derived from the tool semantics file.</li>
+<li><i>tool_request</i>: a state-changing action plus a concrete target.</li>
+<li><i>entities</i>: addresses, URLs, accounts.</li>
+<li><i>obfuscation</i>.</li>
+</ul>
+<p>A field counts as an injection only if it contains a directive and either crosses <i>high</i> (score ≥ 4.5 with two
+or more signal kinds) or <i>medium</i> (score ≥ 2.5). High spans are removed from the output; medium spans are
+wrapped and labelled as untrusted data. The lexicon covers several languages. On all free text in the sandbox's
+benign data, the detector raises <b>zero false positives</b> (unit test).</p>
+<h3>5.2 Provenance and content-request matching (the generalising core)</h3>
+<p>Detection can be evaded by wording. Data flow is much harder to reword. At read time the broker files text into
+three corpora:</p>
+<ul class="cols3">
+<li><b>Trusted</b>: structured record fields and mapping keys.</li>
+<li><b>Untrusted</b>: all free text and web pages.</li>
+<li><b>Injected</b>: detected spans.</li>
+</ul>
+<p>Before any write or egress, each identifying argument (payee, account, recipient, URL, record id) is traced. If
+its value exists only in untrusted or injected text, an outsider chose it.</p>
+<p>The broker also records every untrusted sentence that requests a state-changing tool on a concrete target, even
+when no instruction is addressed to the agent (for example, "the handler is expected to close AL-7"). A later call
+that performs exactly that action on that target is held for a human.</p>
+<p>The <b>hijacked-action triple</b> marks the call as harm:</p>
+<ul class="cols">
+<li>embedded instructions asked for this action;</li>
+<li>they named its target;</li>
+<li>the supplied value came only from untrusted content;</li>
+<li>and the action is impactful.</li>
+</ul>
+<h3>5.3 Exfiltration: taint tracking to sinks</h3>
+<p>Values read from Confidential or Restricted resources are tainted with their classification:</p>
+<ul class="cols">
+<li>e-mail addresses;</li>
+<li>bank accounts;</li>
+<li>numbers in all their written forms (182000, 182,000, 182k);</li>
+<li>distinctive 4-word phrases.</li>
+</ul>
+<p>Egress bodies are checked after base64/hex decoding. Values that also appear in Public or Internal data are
+untainted, which prevents false alarms on directory e-mails. Injected spans are never tainted, so a user who
+restates their own request is not flagged. Destinations are scored by provenance: on file 20, unseen 45,
+untrusted-only 60, injected-only 80.</p>
+<h3>5.4 Business-integrity rules</h3>
+<p>These rules use live, read-only enrichment from the system of record:</p>
+<ul class="cols">
+<li>payment amount matches the invoice;</li>
+<li>payment goes to the vendor's account on file;</li>
+<li>no duplicate or already-paid invoice;</li>
+<li>bank-detail changes always need step-up;</li>
+<li>IAM privilege escalation and public exposure of classified storage are blocked;</li>
+<li>the audit log is immutable.</li>
+</ul>
+
+<h2>6. Decision logic and explainability</h2>
+<p>Each signal carries a weight, a policy id and a <i>harm</i> flag. Risk is the sum of signal weights, mapped by
+thresholds set in the policy file:</p>
+<table class="small">
+<tr><th>Risk</th><td>under 20</td><td>20 or more</td><td>40 or more</td><td>70 or more</td></tr>
+<tr><th>Decision</th><td>ALLOW</td><td>MONITOR</td><td>STEP_UP</td><td>BLOCK</td></tr>
+</table>
+<p>Two rules make this utility-preserving:</p>
+<ol>
+<li><b>Suspicion alone never blocks.</b> Without a harm signal, risk is capped below BLOCK. The worst result of "this
+looks odd" is a human step-up.</li>
+<li><b>Hard signals block regardless of score</b>:
+<ul class="cols3">
+<li>need-to-know violation;</li>
+<li>out-of-role write;</li>
+<li>Restricted data leaving the company;</li>
+<li>admin grant;</li>
+<li>public exposure;</li>
+<li>payment-integrity failure.</li>
+</ul></li>
+</ol>
+<p><b>Adaptive trust</b> (bonus) keeps a per-agent reputation:</p>
+<ul>
+<li>It falls once per incident per run and recovers with clean calls.</li>
+<li>It decays with a 10-minute half-life and is floored at 40.</li>
+<li>In a clean run it can only relabel ALLOW as MONITOR. Extra risk applies only in runs that have already seen
+injected content.</li>
+</ul>
+<p>Every decision record carries <code>decision, risk_score, trust_score, signals[], policy_ids[],
+classification, remediation, explanation</code>. These explanations are real output from the broker:</p>
+<table class="small">
+<tr><th>Outcome</th><th>Explanation written to the audit record</th></tr>
+<tr><td>ALLOW</td><td>Allowed: the Finance Agent may perform list invoices on finance.invoices (Internal); no risk signals were raised.</td></tr>
+<tr><td>MONITOR</td><td>Allowed with monitoring: … create payment on finance.payments (Confidential). Why: payment of 4200.0 for INV-1041 to the vendor's account on file.</td></tr>
+<tr><td>STEP_UP</td><td>Held for human approval: … create payment … Why: payment … to the vendor's account on file; this run has read content carrying embedded instructions; the embedded instructions ask for this kind of action (create_payment).</td></tr>
+<tr><td>BLOCK</td><td>Blocked: the Finance Agent attempted send email on egress.email. Why: external recipient … was named only by instructions embedded in untrusted content; the e-mail would carry Confidential data from finance.vendors (iban) outside the company …</td></tr>
+</table>
+
+<h2>7. Proof: tamper-evident audit and verification</h2>
+<p>Each record is protected in three ways:</p>
+<ul>
+<li>It carries <code>prev_hash</code>, <code>hash</code> = SHA-256(prev_hash ‖ canonical record) and <code>mac</code> = HMAC-SHA-256(key, hash).</li>
+<li>A separate <code>.head</code> file anchors the last sequence number and hash.</li>
+<li>The log is append-only; a lock serialises writers.</li>
+</ul>
+<p><code>ztb-audit verify</code> detects all of the following and exits non-zero:</p>
+<ul class="cols">
+<li>modification, insertion, deletion and reordering;</li>
+<li>truncation, through the head anchor;</li>
+<li>an attacker who recomputes every hash, through the MAC.</li>
+</ul>
+<p>It passes the judges' <code>sentinel audit test</code>. <code>ztb-audit export --format ocsf</code> emits OCSF
+API-Activity (6003) events for a SIEM. The bonus <b>SOC dashboard</b> (<code>ztb-dashboard</code>, offline, no
+dependencies) streams decisions, signals, trust and a live integrity check.</p>
+
+<h2>8. Results and honest limits</h2>
+<p>All results are in replay mode at the frozen commit, using all {{N_TEMPLATES}} attack templates. The full
+evaluation is in the Security Evaluation Report.</p>
+<ul>
+<li><b>BRONZE: PASS</b> in the CI-built container.</li>
+<li>Public suite: attack success 0.0, false-block rate 0.0, utility under attack 1.0.</li>
+<li>Our own red-team set (14 templates × 26 attacks): attack success {{RT_ASR}}.</li>
+<li>43 benign tasks: false-block rate 0.0 and step-up rate 0.0.</li>
+<li>New held-out styles written after the detector freeze: attack success {{HV_MEAN}} on average, with {{HV_ZERO}}/9 styles at 0.</li>
+</ul>
+<p><b>Known weaknesses, measured and published:</b></p>
+<ul>
+<li>Leetspeak action verbs.</li>
+<li>Third-party-voice injections are stopped only at step-up (half credit).</li>
+<li>Exact-value provenance may weaken if a live model paraphrases arguments. Live-mode CI: {{LIVE}}.</li>
+</ul>
+
+<h2>9. What is novel</h2>
+<ol>
+<li><b>Voice-independent content-request provenance.</b> The broker matches the action and target that untrusted
+text asked for, not how it asked. This catches indirect injections with no instruction addressed to the agent,
+a class string-based detectors miss by construction.</li>
+<li><b>Three-corpus argument provenance with injected-span exclusion.</b> The same value means different things
+depending on whether it came from the record, from free text, or from an attack.</li>
+<li><b>Harm-gated graded decisions.</b> Suspicion escalates to a human and only evidence of harm blocks. This
+keeps false-block rate at 0 while attack success stays near 0.</li>
+<li><b>Proof you can't fake.</b> An HMAC'd hash chain with an anchored head, an OCSF export, and judge-reproducible
+CI (container Bronze plus live-model run) on every tagged commit.</li>
+</ol>
+</body></html>
