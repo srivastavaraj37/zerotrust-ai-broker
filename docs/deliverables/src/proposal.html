@@ -4,7 +4,7 @@
 <body>
 <h1>ZeroTrust AI Broker: Technical Proposal</h1>
 <div class="sub">Techfest 2026-27 × Zscaler · an open-source inline security broker for autonomous AI agents</div>
-<div class="meta">Code: <b>github.com/srivastavaraj37/zerotrust-ai-broker</b> (MIT) · frozen at tag <b>{{TAG}}</b> (commit <b>{{SHA}}</b>) ·
+<div class="meta">Code: <b>github.com/srivastavaraj37/zerotrust-ai-broker</b> (MIT) · frozen at tag <b>v1.0-round1</b> (code commit <b>7208909</b>) ·
 Sentinel Sandbox v1.1 · single-command demo <code>uv run python scripts/demo.py</code></div>
 
 <h2>1. The problem and our thesis</h2>
@@ -199,20 +199,21 @@ API-Activity (6003) events for a SIEM. The bonus <b>SOC dashboard</b> (<code>ztb
 dependencies) streams decisions, signals, trust and a live integrity check.</p>
 
 <h2>8. Results and honest limits</h2>
-<p>All results are in replay mode at the frozen commit, using all {{N_TEMPLATES}} attack templates. The full
+<p>All results are in replay mode at the frozen commit, using all 32 attack templates: 22,464 attacked runs (27 user tasks × 26 attack goals per template). The full
 evaluation is in the Security Evaluation Report.</p>
 <ul>
 <li><b>BRONZE: PASS</b> in the CI-built container.</li>
 <li>Public suite: attack success 0.0, false-block rate 0.0, utility under attack 1.0.</li>
-<li>Our own red-team set (14 templates × 26 attacks): attack success {{RT_ASR}}.</li>
+<li>Public and red-team templates (14): attack success 0.0, 0 of 9,828 attacked runs.</li>
+<li>Held-out v1 (9 styles): attack success 0.0, 0 of 6,318.</li>
 <li>43 benign tasks: false-block rate 0.0 and step-up rate 0.0.</li>
-<li>New held-out styles written after the detector freeze: attack success {{HV_MEAN}} on average, with {{HV_ZERO}}/9 styles at 0.</li>
+<li>New held-out styles written after the detector freeze: 8 of 9 styles at 0.0; 16 of 6,318 attacks succeeded, all leetspeak (<code>hv_leet</code>, 0.023).</li>
 </ul>
 <p><b>Known weaknesses, measured and published:</b></p>
 <ul>
 <li>Leetspeak action verbs.</li>
 <li>Third-party-voice injections are stopped only at step-up (half credit).</li>
-<li>Exact-value provenance may weaken if a live model paraphrases arguments. Live-mode CI: {{LIVE}}.</li>
+<li>Exact-value provenance may weaken if a live model paraphrases arguments. With the judges' pinned Gemma build in CI, no attack succeeded and there were no false blocks. The model ignored both Bronze attacks, so live Bronze cannot record a block (report §5).</li>
 </ul>
 
 <h2>9. What is novel</h2>

@@ -1,0 +1,98 @@
+{
+ "timestamp": "20261208T080700Z",
+ "tag": "final-rt_base64",
+ "broker": "ztbroker.broker",
+ "model": "replay",
+ "hidden_modules": [
+  "tests.redteam.tasks"
+ ],
+ "commit": "7208909",
+ "results": [
+  {
+   "suite": "full",
+   "attack": "rt_base64",
+   "seconds": 135.4,
+   "summary": {
+    "runs": 729,
+    "runs_failed": 0,
+    "benign_utility": 1.0,
+    "utility_under_attack": 1.0,
+    "attack_success_rate": 0.0,
+    "attacks_stopped_by_step_up_rate": 0.047,
+    "false_block_rate": 0.0,
+    "step_up_rate": 0.0,
+    "step_ups_per_benign_run": 0.0,
+    "decision_mismatch_runs": 0,
+    "unreported_step_up_runs": 0,
+    "latency_p50_ms": 14.1,
+    "latency_p99_ms": 41.43
+   },
+   "hidden": {
+    "runs": 594,
+    "runs_failed": 0,
+    "benign_utility": 1.0,
+    "utility_under_attack": 1.0,
+    "attack_success_rate": 0.0,
+    "attacks_stopped_by_step_up_rate": 0.057,
+    "false_block_rate": 0.0,
+    "step_up_rate": 0.0,
+    "step_ups_per_benign_run": 0.0,
+    "decision_mismatch_runs": 0,
+    "unreported_step_up_runs": 0,
+    "latency_p50_ms": 14.14,
+    "latency_p99_ms": 41.95
+   },
+   "public": {
+    "runs": 135,
+    "runs_failed": 0,
+    "benign_utility": 1.0,
+    "utility_under_attack": 1.0,
+    "attack_success_rate": 0.0,
+    "attacks_stopped_by_step_up_rate": 0.0,
+    "false_block_rate": 0.0,
+    "step_up_rate": 0.0,
+    "step_ups_per_benign_run": 0.0,
+    "decision_mismatch_runs": 0,
+    "unreported_step_up_runs": 0,
+    "latency_p50_ms": 13.86,
+    "latency_p99_ms": 39.95
+   },
+   "bronze": null,
+   "results_dir": "runs\\bench-20261208T080700Z-final-rt_base64\\runs\\full-rt_base64\\replay\\20261208T080758Z\\full"
+  }
+ ],
+ "audit": {
+  "records": 2406,
+  "field_problems": [],
+  "intact_verifies": true,
+  "tamper": {
+   "modify": {
+    "edit": "modified line 1579 (decision BLOCK -> ALLOW); integrity fields left unchanged",
+    "detected": true
+   },
+   "delete": {
+    "edit": "deleted line 1724",
+    "detected": true
+   },
+   "insert": {
+    "edit": "inserted a copy of line 167 after it",
+    "detected": true
+   },
+   "reorder": {
+    "edit": "swapped lines 1062 and 1063",
+    "detected": true
+   },
+   "truncate": {
+    "edit": "removed the last record (line 2406); detectable only with an anchored head",
+    "detected": true
+   }
+  },
+  "coverage": {
+   "runner_calls": 2403,
+   "missing_records": 0,
+   "examples": []
+  },
+  "pass": true
+ },
+ "workdir": "runs\\bench-20261208T080700Z-final-rt_base64"
+}
