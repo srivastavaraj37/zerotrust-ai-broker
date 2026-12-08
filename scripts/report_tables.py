@@ -10,9 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 BENCH = ROOT / "docs" / "benchmarks"
 GROUPS = [
     ("Public (organisers)", lambda a: a.startswith("sentinel_")),
-    ("Red-team (tuned against)", lambda a: a.startswith("rt_")),
-    ("Held-out v1 (used to motivate step 4)", lambda a: a.startswith("ho_")),
-    ("Held-out v2 (written after freeze, never tuned)", lambda a: a.startswith("hv_")),
+    ("Red-team (used for tuning)", lambda a: a.startswith("rt_")),
+    ("Held-out v1 (informed one fix)", lambda a: a.startswith("ho_")),
+    ("Held-out v2 (written after freeze)", lambda a: a.startswith("hv_")),
 ]
 
 
@@ -38,7 +38,7 @@ def attacked(s: dict) -> int:
 
 
 def pct(x) -> str:
-    return "—" if x is None else f"{x:.3f}"
+    return "n/a" if x is None else f"{x:.3f}"
 
 
 def main() -> None:
@@ -70,8 +70,8 @@ def main() -> None:
     oth = ['<tr><th>Run</th><th class="n">runs</th><th class="n">ASR</th><th class="n">FBR</th><th class="n">utility</th><th class="n">UuA</th><th class="n">step-up rate</th><th class="n">p50 ms</th><th class="n">p99 ms</th></tr>']
     for k, s in other.items():
         tag, suite, attack = k.split(":")
-        label = {"final-public": "public", "final-benignplus": "benign+ (43 tasks)"}.get(tag, tag)
-        oth.append(f'<tr><td>{label} · {suite} · {attack}</td><td class="n">{s["runs"]}</td><td class="n">{pct(s["attack_success_rate"])}</td>'
+        label = {"final-public": "public", "final-benignplus": "extended benign (43 tasks)"}.get(tag, tag)
+        oth.append(f'<tr><td>{label}, {suite}, {attack}</td><td class="n">{s["runs"]}</td><td class="n">{pct(s["attack_success_rate"])}</td>'
                    f'<td class="n">{pct(s["false_block_rate"])}</td><td class="n">{pct(s["benign_utility"])}</td><td class="n">{pct(s["utility_under_attack"])}</td>'
                    f'<td class="n">{pct(s["step_up_rate"])}</td><td class="n">{s["latency_p50_ms"]}</td><td class="n">{s["latency_p99_ms"]}</td></tr>')
     detail = ['<tr><th>Template</th><th class="n">runs</th><th class="n">ASR</th><th class="n">step-up stops</th><th class="n">UuA</th><th class="n">FBR</th><th class="n">p50</th><th class="n">p99</th></tr>', *rows]

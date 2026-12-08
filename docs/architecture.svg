@@ -56,10 +56,10 @@
 
   <!-- broker container -->
   <rect x="262" y="40" width="580" height="660" rx="12" fill="#fafcff" stroke="#2f6db3" stroke-width="2"/>
-  <text class="h" x="552" y="64" text-anchor="middle" font-size="15">ZeroTrust AI Broker — MCP proxy container</text>
+  <text class="h" x="552" y="64" text-anchor="middle" font-size="15">ZeroTrust AI Broker: MCP proxy container</text>
   <text class="s" x="552" y="81" text-anchor="middle">4 vCPU · 8 GB · CPU-only · no internet · env-var config · fail-closed</text>
 
-  <text class="lane" x="282" y="108">DECIDE — every tool call, before it runs</text>
+  <text class="lane" x="282" y="108">DECIDE: every tool call, before it runs</text>
   <rect class="core" x="282" y="118" width="122" height="92" rx="7"/>
   <text class="h" x="343" y="140" text-anchor="middle">Identity</text>
   <text class="s" x="343" y="160" text-anchor="middle">token → agent</text>
@@ -97,7 +97,7 @@
   <path class="f" d="M619,250 L619,212"/>
   <path class="f" d="M481,394 L481,356"/>
 
-  <text class="lane" x="282" y="390">INSPECT — every tool output, before the agent sees it</text>
+  <text class="lane" x="282" y="390">INSPECT: every tool output, before the agent sees it</text>
   <rect class="core" x="696" y="400" width="128" height="92" rx="7"/>
   <text class="h" x="760" y="422" text-anchor="middle">Injection</text>
   <text class="h" x="760" y="439" text-anchor="middle">detector</text>
