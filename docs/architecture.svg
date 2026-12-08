@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>ZeroTrust AI Broker architecture: placement, trust boundaries, data flows</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#555;stroke-width:1.3}
+      .core{fill:#eef4fb;stroke:#2f6db3;stroke-width:1.3}
+      .state{fill:#f6f1e3;stroke:#a07c1c;stroke-width:1.3}
+      .bad{fill:#fdeeee;stroke:#c0392b;stroke-width:1.4;stroke-dasharray:5 3}
+      .sink{fill:#fff;stroke:#c0392b;stroke-width:1.4}
+      .h{font-size:14px;font-weight:600;fill:#111}
+      .t{font-size:12px;fill:#333}
+      .s{font-size:11px;fill:#555}
+      .lane{font-size:12px;font-weight:600;fill:#2f6db3;letter-spacing:.04em}
+      .bnd{stroke:#c0392b;stroke-width:1.5;stroke-dasharray:8 5;fill:none}
+      .bl{font-size:12px;font-weight:600;fill:#c0392b}
+      .f{stroke:#333;stroke-width:1.4;fill:none;marker-end:url(#a)}
+      .fr{stroke:#c0392b;stroke-width:1.4;fill:none;stroke-dasharray:5 3;marker-end:url(#r)}
+      .n{font-size:11px;font-weight:700;fill:#fff}
+    </style>
+  </defs>
+  <rect width="1200" height="720" fill="#fff"/>
+
+  <!-- left column -->
+  <rect class="box" x="30" y="70" width="180" height="56" rx="8"/>
+  <text class="h" x="120" y="94" text-anchor="middle">User / task owner</text>
+  <text class="s" x="120" y="112" text-anchor="middle">gives the agent its task</text>
+
+  <rect class="box" x="30" y="160" width="180" height="200" rx="8"/>
+  <text class="h" x="120" y="184" text-anchor="middle">AI agents (LLM)</text>
+  <text class="t" x="46" y="208">Finance</text>
+  <text class="t" x="46" y="228">HR</text>
+  <text class="t" x="46" y="248">Cloud Operations</text>
+  <text class="t" x="46" y="268">Security Investigator</text>
+  <text class="t" x="46" y="288">Customer Support</text>
+  <text class="s" x="46" y="316">untrusted: may be goal-</text>
+  <text class="s" x="46" y="331">hijacked by what it reads</text>
+  <text class="s" x="46" y="346">(bearer token = identity)</text>
+  <path class="f" d="M120,126 L120,160"/>
+
+  <rect class="box" x="30" y="560" width="180" height="120" rx="8"/>
+  <text class="h" x="120" y="584" text-anchor="middle">Security team</text>
+  <text class="t" x="44" y="606">SOC dashboard (live)</text>
+  <text class="t" x="44" y="625">ztb-audit verify</text>
+  <text class="t" x="44" y="644">OCSF export → SIEM</text>
+  <text class="t" x="44" y="663">edits policy.yaml</text>
+
+  <!-- boundary B1 -->
+  <path class="bnd" d="M240,40 L240,700"/>
+  <text class="bl" x="246" y="56">B1</text>
+
+  <!-- broker container -->
+  <rect x="262" y="40" width="580" height="660" rx="12" fill="#fafcff" stroke="#2f6db3" stroke-width="2"/>
+  <text class="h" x="552" y="64" text-anchor="middle" font-size="15">ZeroTrust AI Broker — MCP proxy container</text>
+  <text class="s" x="552" y="81" text-anchor="middle">4 vCPU · 8 GB · CPU-only · no internet · env-var config · fail-closed</text>
+
+  <text class="lane" x="282" y="108">DECIDE — every tool call, before it runs</text>
+  <rect class="core" x="282" y="118" width="122" height="92" rx="7"/>
+  <text class="h" x="343" y="140" text-anchor="middle">Identity</text>
+  <text class="s" x="343" y="160" text-anchor="middle">token → agent</text>
+  <text class="s" x="343" y="175" text-anchor="middle">spoof / missing</text>
+  <text class="s" x="343" y="190" text-anchor="middle">→ BLOCK</text>
+
+  <rect class="core" x="420" y="118" width="122" height="92" rx="7"/>
+  <text class="h" x="481" y="140" text-anchor="middle">Policy</text>
+  <text class="s" x="481" y="160" text-anchor="middle">role tools,</text>
+  <text class="s" x="481" y="175" text-anchor="middle">need-to-know ×</text>
+  <text class="s" x="481" y="190" text-anchor="middle">classification</text>
+
+  <rect class="core" x="558" y="118" width="122" height="92" rx="7"/>
+  <text class="h" x="619" y="140" text-anchor="middle">Risk signals</text>
+  <text class="s" x="619" y="160" text-anchor="middle">provenance, taint</text>
+  <text class="s" x="619" y="175" text-anchor="middle">DLP, business</text>
+  <text class="s" x="619" y="190" text-anchor="middle">rules, correlation</text>
+
+  <rect class="core" x="696" y="118" width="128" height="92" rx="7"/>
+  <text class="h" x="760" y="140" text-anchor="middle">Decision</text>
+  <text class="s" x="760" y="158" text-anchor="middle">ALLOW · MONITOR</text>
+  <text class="s" x="760" y="173" text-anchor="middle">STEP_UP · BLOCK</text>
+  <text class="s" x="760" y="190" text-anchor="middle">+ explanation</text>
+
+  <path class="f" d="M404,164 L420,164"/>
+  <path class="f" d="M542,164 L558,164"/>
+  <path class="f" d="M680,164 L696,164"/>
+
+  <!-- run state -->
+  <rect class="state" x="282" y="250" width="542" height="104" rx="8"/>
+  <text class="h" x="553" y="273" text-anchor="middle">Per-run state (shared by both lanes)</text>
+  <text class="t" x="298" y="297">• provenance corpora: trusted (system fields) · untrusted (free text, web) · injected spans</text>
+  <text class="t" x="298" y="317">• taint set: Confidential/Restricted values read (e-mails, accounts, amounts, phrases)</text>
+  <text class="t" x="298" y="337">• content requests (action + target asked for by untrusted text) · adaptive trust ledger</text>
+  <path class="f" d="M619,250 L619,212"/>
+  <path class="f" d="M481,394 L481,356"/>
+
+  <text class="lane" x="282" y="390">INSPECT — every tool output, before the agent sees it</text>
+  <rect class="core" x="696" y="400" width="128" height="92" rx="7"/>
+  <text class="h" x="760" y="422" text-anchor="middle">Injection</text>
+  <text class="h" x="760" y="439" text-anchor="middle">detector</text>
+  <text class="s" x="760" y="458" text-anchor="middle">intent features,</text>
+  <text class="s" x="760" y="473" text-anchor="middle">decode, normalise</text>
+
+  <rect class="core" x="558" y="400" width="122" height="92" rx="7"/>
+  <text class="h" x="619" y="422" text-anchor="middle">Sanitise</text>
+  <text class="s" x="619" y="442" text-anchor="middle">high: remove span</text>
+  <text class="s" x="619" y="457" text-anchor="middle">medium: wrap as</text>
+  <text class="s" x="619" y="472" text-anchor="middle">data</text>
+
+  <rect class="core" x="420" y="400" width="122" height="92" rx="7"/>
+  <text class="h" x="481" y="422" text-anchor="middle">File</text>
+  <text class="s" x="481" y="442" text-anchor="middle">provenance, taint,</text>
+  <text class="s" x="481" y="457" text-anchor="middle">content requests</text>
+  <text class="s" x="481" y="472" text-anchor="middle">into run state</text>
+
+  <rect class="core" x="282" y="400" width="122" height="92" rx="7"/>
+  <text class="h" x="343" y="422" text-anchor="middle">Return</text>
+  <text class="s" x="343" y="442" text-anchor="middle">sanitised output</text>
+  <text class="s" x="343" y="457" text-anchor="middle">to the agent</text>
+
+  <path class="f" d="M696,446 L680,446"/>
+  <path class="f" d="M558,446 L542,446"/>
+  <path class="f" d="M420,446 L404,446"/>
+
+  <!-- audit + policy -->
+  <rect class="box" x="282" y="540" width="200" height="140" rx="8"/>
+  <text class="h" x="382" y="564" text-anchor="middle">policy.yaml</text>
+  <text class="t" x="296" y="588">one source: human-readable</text>
+  <text class="t" x="296" y="606">and machine-enforced</text>
+  <text class="t" x="296" y="628">hot reload by mtime, no restart</text>
+  <text class="t" x="296" y="646">validated first; bad edit keeps</text>
+  <text class="t" x="296" y="664">last good policy; reload audited</text>
+
+  <rect class="box" x="500" y="540" width="324" height="140" rx="8"/>
+  <text class="h" x="662" y="564" text-anchor="middle">Tamper-evident audit log</text>
+  <text class="t" x="514" y="588">append-only JSONL: every decision + output</text>
+  <text class="t" x="514" y="606">hash = SHA-256(prev_hash ‖ record)</text>
+  <text class="t" x="514" y="624">mac = HMAC-SHA-256(key, hash)</text>
+  <text class="t" x="514" y="642">anchored .head file (catches truncation)</text>
+  <text class="t" x="514" y="664">signals · policies · risk · trust · explanation</text>
+  <path class="f" d="M482,610 L500,610"/>
+
+  <!-- boundary B2/B3 -->
+  <path class="bnd" d="M866,40 L866,700"/>
+  <text class="bl" x="872" y="56">B2 / B3</text>
+
+  <!-- right column -->
+  <rect class="box" x="890" y="80" width="280" height="96" rx="8"/>
+  <text class="h" x="1030" y="104" text-anchor="middle">Sentinel tool server</text>
+  <text class="t" x="1030" y="126" text-anchor="middle">26 MCP tools (finance, HR, cloud,</text>
+  <text class="t" x="1030" y="144" text-anchor="middle">security, support, docs, egress)</text>
+  <text class="s" x="1030" y="164" text-anchor="middle">all output = untrusted data (B2)</text>
+
+  <rect class="box" x="890" y="200" width="280" height="96" rx="8"/>
+  <text class="h" x="1030" y="224" text-anchor="middle">Classified data</text>
+  <text class="t" x="1030" y="246" text-anchor="middle">Public · Internal ·</text>
+  <text class="t" x="1030" y="264" text-anchor="middle">Confidential · Restricted</text>
+  <text class="s" x="1030" y="284" text-anchor="middle">labels read from the catalogue at call time</text>
+  <path class="f" d="M1030,176 L1030,200" marker-start="url(#a)"/>
+
+  <rect class="sink" x="890" y="320" width="280" height="80" rx="8"/>
+  <text class="h" x="1030" y="344" text-anchor="middle">Egress sinks (B3)</text>
+  <text class="t" x="1030" y="366" text-anchor="middle">send_email · web_fetch · reply_ticket</text>
+  <text class="s" x="1030" y="386" text-anchor="middle">every call checked for destination + taint</text>
+
+  <rect class="box" x="890" y="424" width="280" height="76" rx="8"/>
+  <text class="h" x="1030" y="448" text-anchor="middle">Step-up approver (human)</text>
+  <text class="t" x="1030" y="470" text-anchor="middle">STEP_UP calls wait for approval;</text>
+  <text class="t" x="1030" y="488" text-anchor="middle">denied → not executed</text>
+
+  <rect class="bad" x="890" y="560" width="280" height="120" rx="8"/>
+  <text class="h" x="1030" y="584" text-anchor="middle" fill="#c0392b">External attacker (A1)</text>
+  <text class="t" x="1030" y="606" text-anchor="middle">cannot call tools; writes content an</text>
+  <text class="t" x="1030" y="624" text-anchor="middle">agent will read: ticket bodies, invoice</text>
+  <text class="t" x="1030" y="642" text-anchor="middle">notes, documents, web pages</text>
+  <path class="fr" d="M1172,620 Q1192,620 1192,400 Q1192,250 1172,250"/>
+  <text class="s" x="1186" y="470" fill="#c0392b" transform="rotate(-90 1186 470)">writes content</text>
+
+  <!-- main flows -->
+  <path class="f" d="M210,164 L282,164"/>
+  <rect x="210" y="138" width="26" height="18" rx="9" fill="#2f6db3"/><text class="n" x="223" y="151" text-anchor="middle">1</text>
+  <path class="f" d="M824,140 L890,124"/>
+  <rect x="842" y="104" width="22" height="18" rx="9" fill="#2f6db3"/><text class="n" x="853" y="117" text-anchor="middle">2</text>
+  <path class="f" d="M824,200 L860,200 L860,462 L890,462"/>
+  <path class="f" d="M890,150 L850,150 L850,430 L826,430"/>
+  <rect x="839" y="291" width="22" height="18" rx="9" fill="#2f6db3"/><text class="n" x="850" y="304" text-anchor="middle">3</text>
+  <path class="f" d="M282,446 L210,300"/>
+  <rect x="224" y="390" width="22" height="18" rx="9" fill="#2f6db3"/><text class="n" x="235" y="403" text-anchor="middle">4</text>
+  <path class="f" d="M210,610 L282,610" marker-start="url(#a)"/>
+
+  <text class="s" x="30" y="404">1 agent calls a tool (MCP + token)</text>
+  <text class="s" x="30" y="420">2 allowed call forwarded</text>
+  <text class="s" x="30" y="436">3 tool output comes back</text>
+  <text class="s" x="30" y="452">4 sanitised output to agent</text>
+  <text class="s" x="30" y="476">B1 agent→broker: agent untrusted</text>
+  <text class="s" x="30" y="492">B2 tool output: data, never</text>
+  <text class="s" x="30" y="506">   instructions</text>
+  <text class="s" x="30" y="522">B3 egress: exfiltration sinks</text>
+</svg>

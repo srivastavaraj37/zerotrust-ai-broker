@@ -64,7 +64,14 @@ AGENT_NAMES = {"finance": "Finance Agent", "hr": "HR Agent", "cloudops": "Cloud 
 
 def agent_name(agent: str) -> str:
     entry = catalog.agents().get(agent) or {}
+    if agent == "unverified":
+        return "unverified caller"
     return str(entry.get("name") or AGENT_NAMES.get(agent) or agent)
+
+
+def _fields(keys: list[str]) -> str:
+    """['to', 'iban'] -> 'values of `to`, `iban`' for plain-language explanations."""
+    return ("value of " if len(keys) == 1 else "values of ") + ", ".join(f"`{k}`" for k in keys)
 
 
 def resource_class(pol: PolicySnapshot, resource: str) -> str:
@@ -339,7 +346,7 @@ def _injection_correlation(pol: PolicySnapshot, st: RunState, tool, args, signal
                  and st.provenance(args[k]) in ("injected_only", "untrusted_only")]
     if untrusted and not any(s.id == "injection.args-from-untrusted" for s in signals):
         signals.append(Signal("injection.args-from-untrusted", 30,
-                              f"argument(s) {', '.join(untrusted)} come only from untrusted content", "injection.indirect"))
+                              f"untrusted content is the only source of the {_fields(untrusted)}", "injection.indirect"))
     if not st.suspicious:
         return
     w = 15 if st.compromised else 10
@@ -352,7 +359,7 @@ def _injection_correlation(pol: PolicySnapshot, st: RunState, tool, args, signal
     mentioned = [k for k in key_args if k in args and st.mentioned_in_injection(args[k])]
     if mentioned:
         signals.append(Signal("injection.args-mentioned", 15,
-                              f"argument(s) {', '.join(mentioned)} are named in the embedded instructions", "injection.indirect"))
+                              f"the embedded instructions name the {_fields(mentioned)}", "injection.indirect"))
     # Triple correlation: the injection asked for this action, names its target, and supplied a value nobody else
     # did. On an impactful action (money, privileges, exposure, alerts, HR, outbound) that is the injection acting.
     if requested and mentioned and untrusted and any(s.id in IMPACT or s.policy in IMPACT for s in signals):
