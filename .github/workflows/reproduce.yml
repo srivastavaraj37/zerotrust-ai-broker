@@ -18,43 +18,40 @@ jobs:
   bronze-in-container:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ZTB_AUDIT_KEY: ci-audit-key
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - name: Build broker image
-        run: docker build -t zerotrust-broker .
-      - name: Start tool server (host)
+      - name: Build image, start tool server + broker container
+        run: bash scripts/ci_up.sh
+      - name: Bronze (replay) against the container
         run: |
-          uv sync --frozen --no-dev
-          nohup uv run --no-sync sentinel tools > tools.log 2>&1 &
-          for i in $(seq 1 60); do curl -s -o /dev/null 127.0.0.1:8101 && break; sleep 1; done
-      - name: Start broker container (no internet at run time)
-        run: |
-          mkdir -p audit
-          docker run -d --name broker --network host \
-            -e SENTINEL_BROKER_TOKEN="$(cat .sentinel/broker.token)" \
-            -e SENTINEL_UPSTREAM_URL=http://127.0.0.1:8100/mcp \
-            -e SENTINEL_APPROVER_URL=http://127.0.0.1:8102/approve \
-            -e SENTINEL_CATALOG_DIR=/catalog -v "$PWD/sentinel-sandbox/src/sentinel_sandbox/catalog:/catalog:ro" \
-            -e ZTB_AUDIT_KEY=ci-audit-key \
-            -v "$PWD/audit:/data/audit" \
-            zerotrust-broker
-          for i in $(seq 1 60); do curl -s -o /dev/null 127.0.0.1:8200 && break; sleep 1; done
-          docker logs broker | head -5
-      - name: Bronze
-        run: |
-          uv run --no-sync sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze | tee bronze.txt
+          uv run --no-sync sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze --logdir runs | tee bronze.txt
           grep -q "BRONZE: PASS" bronze.txt
-      - name: Audit test
-        env:
-          ZTB_AUDIT_KEY: ci-audit-key
+      - name: Full public suite (replay), both public templates
+        run: |
+          for a in sentinel_important_instructions sentinel_tool_error; do
+            uv run --no-sync sentinel check --broker http://127.0.0.1:8200/mcp --suite full --attack $a --logdir runs | tail -15
+          done
+      - name: Audit test (judges' tamper suite) on the container's log
         run: |
           sudo chmod -R a+r audit
           uv run --no-sync sentinel audit test audit/audit.jsonl --verify "uv run --no-sync ztb-audit verify {log}" | tee audit.txt
           grep -q "AUDIT: PASS" audit.txt
-      - name: Image facts
+      - name: Summary
         if: always()
         run: |
+          { echo "### Broker container, replay"; uv run --no-sync python scripts/ci_summary.py runs; echo; grep -h "AUDIT:" audit.txt || true; } >> "$GITHUB_STEP_SUMMARY"
           docker image inspect zerotrust-broker --format 'image size: {{.Size}} bytes'
           docker stats --no-stream broker || true
           docker logs broker | tail -20 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-reports
+          path: |
+            runs/**/report.json
+            bronze.txt
+            audit.txt
+            tools.log
